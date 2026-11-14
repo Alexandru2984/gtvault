@@ -64,7 +64,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/vouchers/verify").permitAll()
                 .requestMatchers(HttpMethod.GET,
                         "/api/rewards", "/api/rewards/**",
-                        "/api/flash-deals", "/api/vouchers/verify",
+                        "/api/flash-deals",
                         "/api/leaderboard", "/api/leaderboard/**",
                         "/api/gamification/leaderboard",
                         "/api/gamification/quiz",

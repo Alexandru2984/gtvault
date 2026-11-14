@@ -121,6 +121,7 @@ export default function auth({ root, query, alive }) {
           }
         } catch (e2) {
           if (e2.code === 'INVALID_REFERRAL') return fail(e2.message, 'referralCode');
+          if (e2.code === 'WEAK_PASSWORD') return fail(e2.message, 'password');
           if (e2.status === 429) return fail(e2.message);
           fail(e2.message || 'Nu am putut finaliza cererea.');
         }
@@ -139,7 +140,7 @@ function passwordField(autocomplete) {
       <button class="btn btn-ghost btn-sm btn-icon input-action" type="button" data-toggle-pw aria-pressed="false" aria-label="Arată parola">${icon('eye')}</button>
     </div>
     ${autocomplete === 'new-password' ? html`<div class="strength" data-level="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-      <span class="hint" id="pw-hint">Minimum 8 caractere. Un passphrase lung e cel mai sigur.</span>` : ''}
+      <span class="hint" id="pw-hint">Minimum 8 caractere, fără parole comune, email sau nume. O frază lungă e cea mai sigură.</span>` : ''}
   </div>`;
 }
 

@@ -160,7 +160,7 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
         adminPost("/api/admin/orders/" + id + "/cancel", Map.of("reason", "Comandă de test anulată"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.order.status").value("CANCELLED"));
         assertThat(points(buyer)).isEqualTo(afterPurchase + o.path("total").asInt());
-        mvc.perform(getAs("/api/vouchers/verify?code=" + voucher, null)).andExpect(jsonPath("$.state").value("CANCELLED"));
+        mvc.perform(postJson("/api/vouchers/verify", null, Map.of("code", voucher))).andExpect(jsonPath("$.state").value("CANCELLED"));
         adminPost("/api/admin/vouchers/redeem", Map.of("code", voucher)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("VOUCHER_CANCELLED"));
         assertThat(auditCount("ORDER_CANCEL", id)).isEqualTo(1);
@@ -171,7 +171,7 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
         adminPost("/api/admin/vouchers/redeem", Map.of("code", code.toLowerCase())).andExpect(status().isOk());
         adminPost("/api/admin/vouchers/redeem", Map.of("code", code)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("VOUCHER_REDEEMED"));
-        mvc.perform(getAs("/api/vouchers/verify?code=" + code, null)).andExpect(jsonPath("$.state").value("REDEEMED"));
+        mvc.perform(postJson("/api/vouchers/verify", null, Map.of("code", code))).andExpect(jsonPath("$.state").value("REDEEMED"));
         adminPost("/api/admin/orders/" + second.path("id").asText() + "/cancel", Map.of("reason", "Încercare de anulare"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("CANNOT_CANCEL"));
         adminPost("/api/admin/vouchers/redeem", Map.of("code", "NU-EXISTA-123")).andExpect(status().isNotFound());

@@ -142,12 +142,14 @@ class SecurityIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void rateLimitUsesRealIpOnlyFromLoopback() throws Exception {
-        Map<String, String> body = Map.of("email", "nobody@rewardhub.test", "password", "x");
+        // Emailuri diferite: limita per cont nu intervine, se verifica numai limita per IP.
         for (int i = 0; i < 10; i++) {
             mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.7")
-                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("email", "nobody" + i + "@rewardhub.test", "password", "x"))))
                     .andExpect(status().isUnauthorized());
         }
+        Map<String, String> body = Map.of("email", "nobody@rewardhub.test", "password", "x");
         mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.7")
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
                 .andExpect(status().isTooManyRequests());

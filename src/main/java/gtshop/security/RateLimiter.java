@@ -49,6 +49,23 @@ public class RateLimiter {
         return true;
     }
 
+    /** Verifica fara a consuma: true daca cheia a atins deja limita in fereastra curenta. */
+    public synchronized boolean isExhausted(String key, int limit, long windowMillis) {
+        Bucket bucket = hits.get(key);
+        if (bucket == null) {
+            return false;
+        }
+        long now = ticker.getAsLong();
+        long window = TimeUnit.MILLISECONDS.toNanos(windowMillis);
+        long recent = bucket.timestamps().stream().filter(t -> now - t < window).count();
+        return recent >= limit;
+    }
+
+    /** Elimina istoricul unei chei (de exemplu dupa o autentificare reusita). */
+    public synchronized void forget(String key) {
+        hits.remove(key);
+    }
+
     public synchronized void reset() {
         hits.clear();
     }

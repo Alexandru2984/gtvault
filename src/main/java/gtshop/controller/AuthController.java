@@ -2,6 +2,7 @@ package gtshop.controller;
 
 import gtshop.dto.AuthRequest;
 import gtshop.dto.AuthResponse;
+import gtshop.security.ClientIpResolver;
 import gtshop.security.CurrentUser;
 import gtshop.security.RateLimit;
 import gtshop.service.AuthService;
@@ -28,11 +29,14 @@ public class AuthController {
     private final AuthService authService;
     private final CurrentUser currentUser;
     private final SessionService sessions;
+    private final ClientIpResolver ipResolver;
 
-    public AuthController(AuthService authService, CurrentUser currentUser, SessionService sessions) {
+    public AuthController(AuthService authService, CurrentUser currentUser, SessionService sessions,
+                          ClientIpResolver ipResolver) {
         this.authService = authService;
         this.currentUser = currentUser;
         this.sessions = sessions;
+        this.ipResolver = ipResolver;
     }
 
     public record PasswordChangeRequest(
@@ -51,7 +55,8 @@ public class AuthController {
     @Operation(summary = "Autentificare cu email și parolă")
     @RateLimit(name = "login", limit = 10, windowSeconds = 300, scope = RateLimit.Scope.IP)
     public AuthResponse login(@Valid @RequestBody AuthRequest request, HttpServletRequest http) {
-        return authService.login(request.getEmail(), request.getPassword(), http.getHeader("User-Agent"));
+        return authService.login(request.getEmail(), request.getPassword(), http.getHeader("User-Agent"),
+                ipResolver.resolve(http));
     }
 
     @PostMapping("/logout-all")

@@ -9,6 +9,8 @@ import gtshop.repository.UserRepository;
 import gtshop.util.AvatarCatalog;
 import gtshop.util.Ids;
 import gtshop.util.InputSanitizer;
+import gtshop.util.PasswordPolicy;
+import gtshop.security.LoginThrottle;
 import gtshop.web.ApiException;
 import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,8 +26,6 @@ public class AuthService {
     public static final int REFERRAL_REFERRER_BONUS = 300;
     /** Peste aceasta limita, recomandarile nu mai aduc puncte celui care invita (anti-sybil). */
     public static final int MAX_REWARDED_REFERRALS = 20;
-    public static final int MIN_PASSWORD = 8;
-    public static final int MAX_PASSWORD = 72;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -33,38 +33,32 @@ public class AuthService {
     private final WalletService wallet;
     private final NotificationService notifications;
     private final BadgeService badges;
+    private final LoginThrottle throttle;
     /** Hash folosit cand email-ul nu exista, ca timpul de raspuns sa nu dezvaluie conturile. */
     private final String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, SessionService sessions,
                        WalletService wallet, NotificationService notifications,
-                       BadgeService badges) {
+                       BadgeService badges, LoginThrottle throttle) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.sessions = sessions;
         this.wallet = wallet;
         this.notifications = notifications;
         this.badges = badges;
+        this.throttle = throttle;
         this.dummyHash = passwordEncoder.encode("dummy-password-for-timing-" + Ids.code(8));
     }
 
-    public static void validateNewPassword(String password) {
-        if (password == null || password.length() < MIN_PASSWORD) {
-            throw ApiException.badRequest("Parola trebuie să aibă cel puțin " + MIN_PASSWORD + " caractere.");
-        }
-        if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PASSWORD) {
-            throw ApiException.badRequest("Parola poate avea cel mult " + MAX_PASSWORD + " de caractere.");
-        }
-        if (password.isBlank() || password.chars().distinct().count() < 4) {
-            throw ApiException.badRequest("Parola este prea simplă. Folosește o combinație mai variată de caractere.");
-        }
+    public static void validateNewPassword(String password, String email, String name) {
+        PasswordPolicy.validate(password, email, name);
     }
 
     @Transactional
     public AuthResponse register(String rawEmail, String password, String rawName, String rawReferral, String userAgent) {
         String email = InputSanitizer.normalizeEmail(rawEmail);
         String name = InputSanitizer.cleanName(rawName);
-        validateNewPassword(password);
+        validateNewPassword(password, email, name);
 
         if (userRepository.existsByEmail(email)) {
             throw ApiException.conflict("EMAIL_TAKEN", "Există deja un cont cu acest email. Încearcă să te autentifici.");
@@ -136,28 +130,33 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse login(String rawEmail, String password, String userAgent) {
+    public AuthResponse login(String rawEmail, String password, String userAgent, String clientIp) {
+        if (throttle.blocked(rawEmail, clientIp)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_THROTTLED",
+                    "Prea multe încercări nereușite pentru acest cont. Încearcă din nou mai târziu.");
+        }
         String email;
         try {
             email = InputSanitizer.normalizeEmail(rawEmail);
         } catch (ApiException e) {
             passwordEncoder.matches(password == null ? "" : password, dummyHash);
-            throw invalidCredentials();
+            throw failed(rawEmail, clientIp);
         }
         UserProfile user = userRepository.findByEmail(email).orElse(null);
         if (user == null || user.getPassword() == null || user.getPassword().isBlank()) {
             passwordEncoder.matches(password == null ? "" : password, dummyHash);
-            throw invalidCredentials();
+            throw failed(rawEmail, clientIp);
         }
         // Reîncărcăm sub blocare înainte de verificare, inclusiv pentru conturile suspendate.
         // Astfel o schimbare concurentă de parolă nu permite emiterea unei sesiuni cu parola veche.
         user = wallet.lockForAdmin(user.getId());
         if (!passwordEncoder.matches(password == null ? "" : password, user.getPassword())) {
-            throw invalidCredentials();
+            throw failed(rawEmail, clientIp);
         }
         if (user.isBanned()) {
             throw ApiException.forbidden("Contul este suspendat. Contactează echipa Generația Tech.");
         }
+        throttle.success(rawEmail, clientIp);
         var issued = sessions.issue(user, userAgent);
         return AuthResponse.ok("Autentificare reușită!", issued.token(), issued.expiresAt(), UserSummary.of(user));
     }
@@ -179,7 +178,7 @@ public class AuthService {
         if (user.getPassword() == null || !passwordEncoder.matches(currentPassword == null ? "" : currentPassword, user.getPassword())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "WRONG_PASSWORD", "Parola curentă nu este corectă.");
         }
-        validateNewPassword(newPassword);
+        validateNewPassword(newPassword, user.getEmail(), user.getName());
         if (passwordEncoder.matches(newPassword, user.getPassword())) {
             throw ApiException.badRequest("Parola nouă trebuie să fie diferită de cea veche.");
         }
@@ -194,6 +193,11 @@ public class AuthService {
 
     public boolean passwordMatches(UserProfile user, String password) {
         return user.getPassword() != null && passwordEncoder.matches(password == null ? "" : password, user.getPassword());
+    }
+
+    private ApiException failed(String rawEmail, String clientIp) {
+        throttle.failure(rawEmail, clientIp);
+        return invalidCredentials();
     }
 
     private static ApiException invalidCredentials() {

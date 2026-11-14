@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import gtshop.security.LoginThrottle;
 import gtshop.security.RateLimiter;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -83,10 +84,13 @@ public abstract class AbstractIntegrationTest {
     protected RateLimiter rateLimiter;
     @Autowired
     protected ScriptedRandom random;
+    @Autowired
+    protected LoginThrottle loginThrottle;
 
     @BeforeEach
     void resetSharedState() {
         rateLimiter.reset();
+        loginThrottle.reset();
         clock.set(START);
         random.clear();
     }

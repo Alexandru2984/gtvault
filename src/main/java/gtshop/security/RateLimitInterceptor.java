@@ -28,7 +28,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (limits.length == 0) {
             return true;
         }
-        String ip = ipResolver.resolve(request);
+        String ip = ClientIpResolver.bucket(ipResolver.resolve(request));
         for (RateLimit rl : limits) {
             String subject = rl.scope() == RateLimit.Scope.IP ? "ip:" + ip
                     : currentUser.optionalId().map(id -> "u:" + id).orElse("ip:" + ip);

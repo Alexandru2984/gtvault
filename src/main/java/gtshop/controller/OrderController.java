@@ -67,13 +67,6 @@ public class OrderController {
         return orders.cancelByUser(currentUser.requireId(), id);
     }
 
-    @GetMapping("/vouchers/verify")
-    @RateLimit(name = "voucher-verify", limit = 20, windowSeconds = 60, scope = RateLimit.Scope.IP)
-    @Operation(summary = "Verifică public un cod voucher (fără date despre proprietar)")
-    public Map<String, Object> verify(@RequestParam String code) {
-        return orders.verifyVoucher(code);
-    }
-
     @PostMapping("/vouchers/verify")
     @RateLimit(name = "voucher-verify", limit = 20, windowSeconds = 60, scope = RateLimit.Scope.IP)
     @Operation(summary = "Verifică un voucher folosind codul din corpul cererii")

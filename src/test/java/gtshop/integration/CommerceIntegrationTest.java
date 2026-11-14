@@ -167,10 +167,10 @@ class CommerceIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from orders where user_id = ?", Integer.class, u.id())).isEqualTo(1);
         mvc.perform(getAs("/api/cart", u)).andExpect(jsonPath("$.lines").isEmpty());
 
-        mvc.perform(getAs("/api/vouchers/verify?code=" + voucher.toLowerCase(), null)).andExpect(status().isOk())
+        mvc.perform(postJson("/api/vouchers/verify", null, Map.of("code", voucher.toLowerCase()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true)).andExpect(jsonPath("$.rewardName").value("Template CV"))
                 .andExpect(jsonPath("$.email").doesNotExist());
-        mvc.perform(getAs("/api/vouchers/verify?code=GT-AAAA-BBBB-CCCC", null)).andExpect(status().isNotFound());
+        mvc.perform(postJson("/api/vouchers/verify", null, Map.of("code", "GT-AAAA-BBBB-CCCC"))).andExpect(status().isNotFound());
         String publicVerification = mvc.perform(postJson("/api/vouchers/verify", null, Map.of("code", voucher.toLowerCase())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.valid").value(true))
                 .andReturn().getResponse().getContentAsString();
