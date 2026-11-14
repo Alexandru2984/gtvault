@@ -106,8 +106,8 @@ Versiunea pregătită are frontendul în `frontend/`, iar publicarea folosește 
 - Bandă interactivă live la începutul paginii care derulează activitățile recente din comunitate (recenzii lăsate, insigne deblocate, achiziții de recompense).
 
 ### 13. 📱 Progressive Web App (PWA) & Offline Shell
-- **Instalare ca aplicație nativă:** Compatibilitate completă cu Android și iOS prin `manifest.json`.
-- **Service Worker (`sw.js`):** Încărcare instantanee a paginii și a resurselor statice (SVG-uri, CSS, fonturi) cu cache-first, protejând rutele de API dinamice.
+- **Instalare ca aplicație nativă:** Compatibilitate cu Android și iOS prin `frontend/manifest.webmanifest`.
+- **Service Worker (`frontend/sw.js`):** Resursele statice sunt păstrate pentru încărcare rapidă și pagina offline; API-ul și datele personale nu intră în cache.
 - **Banner inteligent de instalare:** Notifică utilizatorii de pe mobil pentru instalare cu 1 singur click.
 
 ### 14. 🧾 Chitanțe Digitale de Revendicare & Certificate Vouchere
@@ -119,7 +119,7 @@ Versiunea pregătită are frontendul în `frontend/`, iar publicarea folosește 
 ### 16. 🔍 SEO Avansat & Schema.org Rich Snippets
 - **Structured Data:** Script JSON-LD cu entitățile `WebSite` (SearchAction), `Store` (Generația Tech), `ItemList`, `FAQPage` (răspunsuri acordeon în Google Search) și `BreadcrumbList`.
 - **Social Sharing:** Meta tag-uri complete OpenGraph și Twitter Cards.
-- **Indexare:** Fișiere dedicate `sitemap.xml` și `robots.txt` servite direct pe domeniul `https://shop.micutu.com/`.
+- **Indexare:** `sitemap.xml` și `robots.txt` sunt generate la build (`npm run build:frontend`) din catalogul activ.
 
 ### 17. 🌙 Mod Întunecat & Mod Luminos (Theme Engine)
 - Comutator dinamic cu persistență în stocarea locală (`gt_theme_mode`) și detectare automată a preferinței de sistem (`prefers-color-scheme`).
