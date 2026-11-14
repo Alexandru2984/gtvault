@@ -41,6 +41,7 @@ jobs:
       - name: Frontend and dependency checks
         run: |
           npm ci --ignore-scripts
+          npm run lint
           npm run check:frontend
           npm run test:frontend
           npm run test:tooling

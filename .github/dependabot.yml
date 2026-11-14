@@ -1,0 +1,32 @@
+# Propuneri săptămânale de actualizare. Versiunile noi apar după 14 zile de la publicare,
+# ca o versiune compromisă sau retrasă să fie observată înainte să ajungă aici.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Bucharest
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      spring:
+        patterns: ['org.springframework*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Bucharest
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Bucharest
+    cooldown:
+      default-days: 14

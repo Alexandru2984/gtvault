@@ -111,6 +111,8 @@ Verificarea locală include backendul cu PostgreSQL real, teste pentru securitat
 
 Buildul frontend generează HTML pentru catalog și produsele active, titluri și canonical pentru paginile publice, sitemap și robots. Metadatele pentru paginile private sunt completate prin `X-Robots-Tag` și aplicație. Paginile generate trebuie reconstruite când se schimbă catalogul.
 
+Pagina de ajutor publică FAQPage, iar produsele publică Product și BreadcrumbList. Schema produselor este comună paginii live și HTML-ului static, generat din aceeași sursă. Build-ul respinge JSON-LD invalid, paginile fără canonical unic sau h1 și paginile lipsă din sitemap. ESLint (fixat pe 10.13.0) rulează în CI pentru identificatori nedefiniți, importuri nefolosite și cod inaccesibil. Dependabot propune săptămânal actualizări pentru Maven și npm, iar lunar pentru Actions, după 14 zile de la publicarea versiunii. Implementate local, nepublicate.
+
 De continuat după publicare cu măsurători din trafic real.
 
 Stările de selecție din catalog, favorite, comparație, istoric, clasament, comunitate și profil, precum și validarea codului promo, sunt corectate local. Valorile ARIA sunt explicite, astfel încât stilurile active și cititoarele de ecran primesc aceeași stare. Browserul verifică filtrele după reîncărcare, culorile selecției, taburile și valorile atributelor pe paginile vizitate.
