@@ -267,6 +267,22 @@ try {
       await page.getByRole('tab', { name: 'Săptămâna asta', selected: true }).waitFor();
       await page.getByRole('tab', { name: 'Luna asta' }).click();
       await page.getByRole('tab', { name: 'Luna asta', selected: true }).waitFor();
+      await page.getByRole('tab', { name: 'Sezoane' }).click();
+      await page.getByRole('tab', { name: 'Sezoane', selected: true }).waitFor();
+      await page.getByText('Sezon în desfășurare').waitFor();
+      const left = page.locator('[data-season-countdown]');
+      const first = await left.textContent();
+      assert.match(first, /^(\d+z )?\d{2}:\d{2}:\d{2}$/);
+      await page.waitForFunction((value) => document.querySelector('[data-season-countdown]')?.textContent !== value, first);
+      assert.match(page.url(), /p=season/);
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await noOverflow(page, `seasons at ${width}`);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: 'test-results/browser/seasons-mobile.png', fullPage: true });
+      await page.getByRole('tab', { name: 'Săptămâna asta' }).click();
+      await page.getByRole('tab', { name: 'Săptămâna asta', selected: true }).waitFor();
     }
     if (route === '/comunitate') {
       await page.getByRole('tab', { name: 'Top', selected: true }).waitFor();
@@ -1076,7 +1092,7 @@ try {
   await mfaContext.close();
 
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, admin catalog/offers/promo codes and offline recovery.');
+  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, leaderboard seasons, admin catalog/offers/promo codes and offline recovery.');
 } catch (error) {
   if (errors.length) console.error('Browser HTTP or script errors', errors);
   throw error;

@@ -29,7 +29,9 @@ public enum TxType {
     ORDER_PAYMENT(false, "🛍️", "Comandă"),
     ORDER_REFUND(false, "↩️", "Rambursare"),
     STREAK_FREEZE_PURCHASE(false, "🛡️", "Streak freeze"),
-    ADMIN_ADJUSTMENT(false, "🛠️", "Ajustare administrator");
+    ADMIN_ADJUSTMENT(false, "🛠️", "Ajustare administrator"),
+    /** Premiul de sezon nu este XP: castigatorii nu pornesc cu avans in sezonul urmator. */
+    SEASON_PRIZE(false, "🏆", "Premiu de sezon");
 
     private final boolean countsAsXp;
     private final String icon;

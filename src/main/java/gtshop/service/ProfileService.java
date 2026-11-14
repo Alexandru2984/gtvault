@@ -75,6 +75,12 @@ public class ProfileService {
         r.put("reviewCount", reviewRepository.countByUserIdAndHiddenFalse(u.getId()));
         r.put("recentReviews", reviews.recentByUser(u.getId(), 3));
         r.put("wordle", wordle.publicStats(u.getId()));
+        r.put("seasons", jdbc.query("""
+                SELECT season_id, rank, xp FROM season_results WHERE user_id = ? AND rank <= 3
+                ORDER BY season_id DESC LIMIT 12
+                """, (rs, i) -> Map.<String, Object>of("seasonId", rs.getString("season_id"),
+                "label", SeasonService.label(java.time.YearMonth.parse(rs.getString("season_id"))),
+                "rank", rs.getInt("rank"), "xp", rs.getLong("xp")), u.getId()));
         return r;
     }
 }
