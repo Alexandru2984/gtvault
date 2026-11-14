@@ -748,6 +748,64 @@ try {
     await noOverflow(admin, `admin ${section}`);
   }
 
+  // Întrebări și răspunsuri: membrul întreabă, echipa răspunde oficial din Moderare, membrul votează și raportează.
+  const qaText = `Se poate personaliza agenda cu numele meu? (${Date.now().toString(36)})`;
+  const qaAnswer = 'Da, numele se tipărește pe copertă la cerere.';
+  await page.goto(origin + '/produs/rew-agenda#intrebari');
+  const qaSection = page.locator('#intrebari');
+  await qaSection.getByLabel(/Ai o întrebare/).waitFor();
+  assert.ok(await page.evaluate(() => {
+    const box = document.getElementById('intrebari').getBoundingClientRect();
+    return box.top < innerHeight && box.bottom > 0;
+  }), 'the #intrebari anchor scrolls to the Q&A section');
+  await qaSection.getByLabel(/Ai o întrebare/).fill('Scurt?');
+  await qaSection.getByRole('button', { name: 'Întreabă', exact: true }).click();
+  await qaSection.locator('[data-qa-error]').getByText('cel puțin 10 caractere').waitFor();
+  await qaSection.getByLabel(/Ai o întrebare/).fill(qaText);
+  await qaSection.getByRole('button', { name: 'Întreabă', exact: true }).click();
+  const myQuestion = qaSection.locator('.qa', { hasText: qaText });
+  await myQuestion.getByRole('button', { name: 'Șterge întrebarea', exact: true }).waitFor();
+  assert.equal(await qaSection.getByLabel(/Ai o întrebare/).inputValue(), '');
+  assert.equal(await myQuestion.getByRole('button', { name: 'Răspunde', exact: true }).count(), 0, 'members cannot answer their own question');
+
+  await admin.locator('.admin-nav a[href="/admin/moderation"]').click();
+  const pendingQuestion = admin.locator('.admin-item', { hasText: qaText });
+  await pendingQuestion.getByPlaceholder('Răspunsul oficial al echipei').fill(qaAnswer);
+  const officialAnswer = admin.waitForResponse((r) => /\/questions\/[^/]+\/answers$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
+  await pendingQuestion.getByRole('button', { name: 'Răspunde oficial', exact: true }).click();
+  assert.equal((await officialAnswer).status(), 201);
+  await pendingQuestion.waitFor({ state: 'detached' });
+  await noOverflow(admin, 'admin moderation');
+
+  await page.reload();
+  const official = myQuestion.locator('.qa-a.is-official', { hasText: qaAnswer });
+  await official.getByText('Răspuns oficial', { exact: true }).waitFor();
+  await official.getByRole('button', { name: /^Util/ }).click();
+  await official.locator('[data-qa-helpful][aria-pressed="true"]').waitFor();
+  await official.getByRole('button', { name: 'Raportează', exact: true }).click();
+  await page.getByRole('dialog').getByRole('heading', { name: 'Raportează răspunsul', exact: true }).waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Trimite raportul', exact: true }).click();
+  await official.locator('[data-qa-report-a]:disabled').waitFor();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await noOverflow(page, 'product Q&A at 320px');
+  await myQuestion.screenshot({ path: 'test-results/browser/qa-mobile.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await admin.goto(origin + '/admin/moderation?tab=raportate');
+  await admin.getByRole('tab', { name: /Raportate/, selected: true }).waitFor();
+  const reportedAnswer = admin.locator('.admin-item', { hasText: qaAnswer });
+  await reportedAnswer.getByText('Motive: Spam sau reclamă').waitFor();
+  await reportedAnswer.getByRole('button', { name: 'E în regulă', exact: true }).click();
+  await reportedAnswer.waitFor({ state: 'detached' });
+  await admin.getByRole('tab', { name: /Propuneri/ }).click();
+  await admin.getByRole('tab', { name: /Propuneri/, selected: true }).waitFor();
+  await admin.waitForURL(/\/admin\/moderation\?tab=propuneri$/);
+
+  await page.reload();
+  await myQuestion.getByRole('button', { name: 'Șterge întrebarea', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Șterge', exact: true }).click();
+  await myQuestion.waitFor({ state: 'detached' });
+
   await admin.locator('.admin-nav a[href="/admin/rewards"]').click();
   await admin.getByRole('link', { name: 'Produs nou', exact: true }).click();
   const catalogForm = admin.locator('[data-product-editor]');
@@ -1092,7 +1150,7 @@ try {
   await mfaContext.close();
 
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, leaderboard seasons, admin catalog/offers/promo codes and offline recovery.');
+  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, leaderboard seasons, product Q&A/moderation, admin catalog/offers/promo codes and offline recovery.');
 } catch (error) {
   if (errors.length) console.error('Browser HTTP or script errors', errors);
   throw error;

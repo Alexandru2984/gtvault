@@ -10,10 +10,10 @@ import { setMeta, SITE } from '../seo.js';
 import { isAuthed, state } from '../store.js';
 import { addToCart } from '../actions.js';
 import { navigate } from '../router.js';
-import { busy, celebrate, confirmDialog, handleError, modal, shareLink, toastOk } from '../ui.js';
+import { busy, celebrate, confirmDialog, handleError, shareLink, toastOk } from '../ui.js';
+import { askReportReason, productQuestions } from '../product-questions.js';
 
 const SORTS = { helpful: 'Cele mai utile', recent: 'Cele mai noi', rating_desc: 'Note mari', rating_asc: 'Note mici' };
-const REPORT_REASONS = { SPAM: 'Spam sau reclamă', OFFENSIVE: 'Limbaj ofensator', OFF_TOPIC: 'Nu e despre produs', FAKE: 'Pare falsă', OTHER: 'Alt motiv' };
 
 export default async function product({ root, params, signal, alive }) {
   mount(root, skeletonPage());
@@ -134,6 +134,14 @@ export default async function product({ root, params, signal, alive }) {
         </label>
       </div>
       <div id="rev-box"><div class="skel skel-block"></div></div>
+    </section>
+
+    <section class="card card-pad stack" id="intrebari" aria-labelledby="qa-h">
+      <div class="row-between">
+        <h2 id="qa-h">Întrebări și răspunsuri</h2>
+        <span class="small muted" data-qa-count></span>
+      </div>
+      <div data-qa-box><div class="skel skel-block"></div></div>
     </section>
 
     ${related.length ? html`<section class="section" aria-labelledby="rel-h"><h2 id="rel-h">S-ar putea să-ți placă și</h2>${productGrid(related)}</section>` : ''}
@@ -314,12 +322,9 @@ export default async function product({ root, params, signal, alive }) {
       navigate(`/autentificare?next=${enc(`/produs/${r.id}`)}`);
       return;
     }
-    const reason = await modal({
+    const reason = await askReportReason({
       title: 'Raportează recenzia',
-      content: html`<p class="muted">Ne ajuți să păstrăm recenziile utile și corecte. Alege motivul:</p>
-        <form id="rep-form" class="stack stack-sm">${join(Object.entries(REPORT_REASONS), ([k, v], i) => html`<label class="check"><input type="radio" name="reason" value="${k}" ${i === 0 ? 'checked' : ''}> ${v}</label>`)}</form>`,
-      footer: html`<button class="btn btn-ghost" type="button" data-close>Renunță</button><button class="btn btn-danger" type="submit" form="rep-form">Trimite raportul</button>`,
-      onMount: (dlg, close) => qs('#rep-form', dlg).addEventListener('submit', (ev) => { ev.preventDefault(); close(formData(ev.target).reason); }),
+      intro: 'Ne ajuți să păstrăm recenziile utile și corecte. Alege motivul:',
     });
     if (!reason) return;
     try {
@@ -329,6 +334,6 @@ export default async function product({ root, params, signal, alive }) {
     } catch (err) { handleError(err); }
   }));
 
-  await loadReviews();
-  return () => offs.forEach((off) => off());
+  const [, questions] = await Promise.all([loadReviews(), productQuestions(root, { reward: r, signal, alive })]);
+  return () => { offs.forEach((off) => off()); questions(); };
 }

@@ -9,10 +9,12 @@ import { busy, modal, handleError, toastOk } from '../../ui.js';
 import { state, isAdmin, endSession } from '../../store.js';
 import { adminCatalog } from './catalog.js';
 import { adminPromotions } from './promotions.js';
+import { adminModeration } from './moderation.js';
 
 const SECTIONS = {
   stats: ['Prezentare', 'grid'], orders: ['Comenzi', 'package'], rewards: ['Catalog', 'bag'],
-  deals: ['Oferte', 'zap'], promos: ['Coduri promo', 'tag'], users: ['Membri', 'users'], audit: ['Jurnal', 'history'],
+  deals: ['Oferte', 'zap'], promos: ['Coduri promo', 'tag'], users: ['Membri', 'users'], moderation: ['Moderare', 'shield'],
+  audit: ['Jurnal', 'history'],
 };
 
 const adminPath = (section, params) => `/admin${section === 'stats' ? '' : `/${section}`}${searchParams(params)}`;
@@ -58,7 +60,7 @@ export default async function admin({ root, params, query, signal, alive }) {
     });
     return undefined;
   }
-  const embedded = ['rewards', 'deals', 'promos'].includes(section);
+  const embedded = ['rewards', 'deals', 'promos', 'moderation'].includes(section);
   const data = embedded ? null : await get(`${adminApi(section, id)}${searchParams(id ? null : { q: query.q, status: query.status, page })}`, { signal });
   if (!active()) return;
 
@@ -104,6 +106,7 @@ export default async function admin({ root, params, query, signal, alive }) {
   });
   const editorContext = { section, query, signal, active, openDialog };
   const cleanupCatalog = section === 'rewards' ? await adminCatalog(qs('[data-admin-catalog]', root), editorContext)
+    : section === 'moderation' ? await adminModeration(qs('[data-admin-catalog]', root), editorContext)
     : embedded ? await adminPromotions(qs('[data-admin-catalog]', root), editorContext) : null;
   return () => {
     disposed = true;
@@ -115,12 +118,17 @@ export default async function admin({ root, params, query, signal, alive }) {
 }
 
 function stats(data) {
+  const c = data.community;
   const figures = [
     ['Membri', data.users.total, 'users'], ['Comenzi de pregătit', data.orders.toFulfill, 'package'],
-    ['Produse fără stoc', data.catalog.outOfStock, 'bag'], ['Jucători Wordle astăzi', data.community.wordlePlayersToday, 'play'],
+    ['Produse fără stoc', data.catalog.outOfStock, 'bag'], ['Jucători Wordle astăzi', c.wordlePlayersToday, 'play'],
+    ['De moderat', (c.reportedReviews || 0) + (c.reportedQa || 0), 'flag', adminPath('moderation', { tab: 'raportate' })],
+    ['Întrebări fără răspuns', c.unansweredQuestions || 0, 'message', adminPath('moderation')],
+    ['Propuneri noi', c.pendingProposals || 0, 'sparkles', adminPath('moderation', { tab: 'propuneri' })],
   ];
-  return html`<div class="kpis">${join(figures, ([label, value, ico]) => html`
-    <div class="card card-pad stack-sm">${icon(ico)} <strong>${num(value)}</strong><span class="muted">${label}</span></div>`)}</div>
+  return html`<div class="kpis">${join(figures, ([label, value, ico, href]) => href
+    ? html`<a class="card card-pad stack-sm kpi-link" href="${href}">${icon(ico)} <strong>${num(value)}</strong><span class="muted">${label}</span></a>`
+    : html`<div class="card card-pad stack-sm">${icon(ico)} <strong>${num(value)}</strong><span class="muted">${label}</span></div>`)}</div>
     <form class="card card-pad stack" data-mutation="/admin/vouchers/redeem" data-confirm="Marchezi voucherul ca folosit?">
       <h2>Valorifică un voucher</h2>
       <label class="field">Cod voucher <input class="input" name="code" autocomplete="off" required maxlength="40"></label>

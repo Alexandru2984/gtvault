@@ -406,6 +406,7 @@ code, kbd, .mono { font-family: var(--mono); font-size: 0.92em; }
 .tabs button, .tabs a { border: 0; background: none; min-height: 38px; padding: 0 14px; border-radius: 10px; color: var(--muted); font-weight: 700; font-size: 0.9rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .tabs a:hover { text-decoration: none; color: var(--text); }
 .tabs [aria-selected="true"], .tabs [aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.count-pill { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 0.72rem; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .tabs-block { display: flex; }
 .tabs-block > * { flex: 1; justify-content: center; }
 
@@ -682,6 +683,33 @@ a.todo:hover { text-decoration: none; background: var(--surface-3); }
 .review-actions .btn[aria-pressed="true"] { --btn-bg: var(--brand-soft); --btn-fg: var(--brand-ink); }
 .review.is-mine { background: var(--brand-soft); border-radius: var(--radius); padding: 14px 16px; border: 0; margin-bottom: 8px; }
 
+/* întrebări și răspunsuri */
+.stack-xs { --gap: 4px; }
+.btn-link { --btn-bg: transparent; --btn-bd: transparent; --btn-fg: var(--brand-ink); padding-inline: 0; justify-self: start; }
+.btn-link:hover:not(:disabled) { text-decoration: underline; }
+.qa-ask { padding: 14px 16px; border-radius: var(--radius); background: var(--surface-2); }
+.qa-list { display: grid; }
+.qa { padding: 18px 0; border-bottom: 1px solid var(--border); display: grid; gap: 10px; min-width: 0; }
+.qa:first-child { padding-top: 0; }
+.qa:last-child { border-bottom: 0; padding-bottom: 0; }
+.qa-q, .qa-a { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.qa-mark { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--brand-soft); color: var(--brand-ink); font-weight: 800; font-size: 0.85rem; }
+.qa-mark-a { background: var(--surface-2); color: var(--text-2); }
+.qa-a.is-official .qa-mark-a { background: linear-gradient(135deg, #fde68a, #fbbf24); color: #4a2c00; }
+.qa-question { font-weight: 700; color: var(--text); }
+.qa-body { color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.qa-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.qa-author { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.qa-author a { color: inherit; }
+.qa-answers { display: grid; gap: 14px; margin-left: 40px; padding-left: 12px; border-left: 2px solid var(--border); }
+.qa-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.qa-actions .btn[aria-pressed="true"] { --btn-bg: var(--brand-soft); --btn-fg: var(--brand-ink); }
+.qa > .qa-actions, .qa > .qa-empty, .qa > .btn-link, .qa-answer-form { margin-left: 40px; }
+@media (max-width: 479.98px) {
+  .qa-answers, .qa > .qa-actions, .qa > .qa-empty, .qa > .btn-link, .qa-answer-form { margin-left: 0; }
+  .qa-answers { padding-left: 10px; }
+}
+
 /* ------------------------------------------------------------------ cos / checkout */
 .cart-layout { display: grid; gap: 20px; align-items: start; }
 @media (min-width: 960px) { .cart-layout { grid-template-columns: 1fr 380px; } .summary-sticky { position: sticky; top: calc(var(--header-h) + 20px); } }
@@ -905,6 +933,8 @@ a.feed-item:hover .feed-title { color: var(--brand); }
 .tier-icon { font-size: 2.4rem; line-height: 1; }
 .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 @media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+.kpi-link { color: inherit; transition: border-color 0.15s; }
+.kpi-link:hover { text-decoration: none; border-color: var(--brand); }
 .kpi { padding: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); display: grid; gap: 2px; }
 .kpi-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
 .kpi-value { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

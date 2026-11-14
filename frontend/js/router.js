@@ -132,13 +132,26 @@ async function render({ restoreScroll, scrollTop }) {
   }
   if (id !== navId) return;
 
-  if (restoreScroll) {
-    const y = history.state?.scroll || 0;
+  // Link-urile cu ancora (/produs/x#intrebari, din notificari) duc direct la sectiune,
+  // cu exceptia revenirii in istoric, unde pastram pozitia salvata.
+  const anchor = anchorTarget();
+  if (restoreScroll && history.state?.scroll) {
+    const y = history.state.scroll;
     requestAnimationFrame(() => window.scrollTo(0, y));
+  } else if (anchor) {
+    requestAnimationFrame(() => anchor.scrollIntoView({ block: 'start' }));
+  } else if (restoreScroll) {
+    requestAnimationFrame(() => window.scrollTo(0, 0));
   } else if (scrollTop) {
     window.scrollTo(0, 0);
   }
   hooks.afterRender?.(found.route, pathname);
+}
+
+function anchorTarget() {
+  const id = location.hash.slice(1);
+  if (!/^[a-z][a-z0-9-]{0,40}$/.test(id)) return null;
+  return document.getElementById(id);
 }
 
 function isInternalLink(a, e) {

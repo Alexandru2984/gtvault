@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Moderarea comunitatii: propuneri, recenzii raportate si anunturi catre toti membrii. */
+/** Moderarea comunitatii: propuneri, recenzii si intrebari raportate, anunturi catre toti membrii. */
 @Service
 public class AdminCommunityService {
     private final RewardProposalRepository proposals;
@@ -124,6 +124,83 @@ public class AdminCommunityService {
                 (why != null ? why : "") + (dismissed > 0 ? " (" + dismissed + " rapoarte închise)" : ""));
         return Map.of("success", true, "hidden", hide, "reportsDismissed", dismissed,
                 "message", hide ? "Recenzia a fost ascunsă." : "Recenzia este vizibilă, iar rapoartele au fost închise.");
+    }
+
+    // ------------------------------------------------------------------ intrebari si raspunsuri
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> reportedQa(boolean includeHidden) {
+        return jdbc.queryForList("""
+                SELECT t.kind, t.id, t.body, t.hidden, t.created_at, t.question, t.reward_id, w.name AS reward_name,
+                       u.id AS user_id, u.name AS user_name,
+                       count(rep.user_id) AS reports, string_agg(DISTINCT rep.reason, ',') AS reasons,
+                       max(rep.created_at) AS last_report_at
+                FROM (
+                    SELECT 'question' AS kind, q.id, q.body, q.hidden, q.created_at, NULL AS question, q.reward_id, q.user_id
+                    FROM product_questions q
+                    UNION ALL
+                    SELECT 'answer', a.id, a.body, a.hidden, a.created_at, q.body, q.reward_id, a.user_id
+                    FROM product_answers a JOIN product_questions q ON q.id = a.question_id
+                ) t
+                JOIN product_qa_reports rep ON rep.question_id = t.id OR rep.answer_id = t.id
+                JOIN rewards w ON w.id = t.reward_id
+                JOIN users u ON u.id = t.user_id
+                WHERE ? OR NOT t.hidden
+                GROUP BY t.kind, t.id, t.body, t.hidden, t.created_at, t.question, t.reward_id, w.name, u.id, u.name
+                ORDER BY count(rep.user_id) DESC, max(rep.created_at) DESC
+                LIMIT 200""", includeHidden);
+    }
+
+    /** Intrebarile vizibile fara niciun raspuns vizibil, cele mai vechi primele: echipa le poate raspunde oficial. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> unansweredQuestions() {
+        return jdbc.queryForList("""
+                SELECT q.id, q.body, q.created_at, q.reward_id, w.name AS reward_name, u.id AS user_id, u.name AS user_name
+                FROM product_questions q
+                JOIN rewards w ON w.id = q.reward_id
+                JOIN users u ON u.id = q.user_id
+                WHERE NOT q.hidden AND NOT u.banned
+                  AND NOT EXISTS (SELECT 1 FROM product_answers a WHERE a.question_id = q.id AND NOT a.hidden)
+                ORDER BY q.created_at, q.id
+                LIMIT 100""");
+    }
+
+    @Transactional
+    public Map<String, Object> moderateQa(boolean question, String id, boolean hide, String reason) {
+        String why = InputSanitizer.cleanOptional(reason, 200, "Motivul");
+        List<Map<String, Object>> rows = jdbc.queryForList(question
+                ? """
+                  SELECT q.user_id, q.hidden, q.reward_id, w.name AS reward_name FROM product_questions q
+                  JOIN rewards w ON w.id = q.reward_id WHERE q.id = ? FOR UPDATE OF q"""
+                : """
+                  SELECT a.user_id, a.hidden, q.reward_id, w.name AS reward_name FROM product_answers a
+                  JOIN product_questions q ON q.id = a.question_id
+                  JOIN rewards w ON w.id = q.reward_id WHERE a.id = ? FOR UPDATE OF a""", id);
+        if (rows.isEmpty()) {
+            throw ApiException.notFound(question ? "Întrebarea nu a fost găsită." : "Răspunsul nu a fost găsit.");
+        }
+        Map<String, Object> row = rows.get(0);
+        boolean wasHidden = (Boolean) row.get("hidden");
+        jdbc.update(question ? "UPDATE product_questions SET hidden = ? WHERE id = ?"
+                : "UPDATE product_answers SET hidden = ? WHERE id = ?", hide, id);
+        int dismissed = 0;
+        if (!hide) {
+            dismissed = jdbc.update(question ? "DELETE FROM product_qa_reports WHERE question_id = ?"
+                    : "DELETE FROM product_qa_reports WHERE answer_id = ?", id);
+        }
+        if (hide && !wasHidden) {
+            notifications.notify((String) row.get("user_id"), "MODERATION",
+                    question ? "Întrebarea ta a fost ascunsă de un moderator" : "Răspunsul tău a fost ascuns de un moderator",
+                    (question ? "Întrebarea" : "Răspunsul") + " despre „" + row.get("reward_name")
+                            + "” nu respectă regulile comunității" + (why != null ? ": " + why : "."),
+                    "🛡️", "#/produs/" + row.get("reward_id"));
+        }
+        String target = question ? "QUESTION" : "ANSWER";
+        audit.record(target + (hide ? "_HIDE" : "_APPROVE"), target, id,
+                (why != null ? why : "") + (dismissed > 0 ? " (" + dismissed + " rapoarte închise)" : ""));
+        return Map.of("success", true, "hidden", hide, "reportsDismissed", dismissed,
+                "message", hide ? (question ? "Întrebarea a fost ascunsă." : "Răspunsul a fost ascuns.")
+                        : (question ? "Întrebarea este vizibilă" : "Răspunsul este vizibil") + ", iar rapoartele au fost închise.");
     }
 
     // ------------------------------------------------------------------ anunturi

@@ -31,4 +31,11 @@ public class CurrentUser {
     public String requireId() {
         return require().id();
     }
+
+    /** Sesiunea are efectiv dreptul de administrare (rol ADMIN si, daca e cerut, 2FA confirmat). */
+    public boolean hasAdminAccess() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return optional().isPresent() && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
 }

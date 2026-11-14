@@ -1,6 +1,6 @@
 # Plan de produs RewardHub
 
-Actualizat la 12 noiembrie 2026.
+Actualizat la 14 noiembrie 2026.
 
 ## Starea verificată
 
@@ -13,6 +13,8 @@ Actualizarea următoare a publicat sesiunile revocabile și preferințele de not
 Obiectivul de economisire și corecția reducerilor pentru totaluri mari au fost publicate cu V9. Restaurarea dumpului și păstrarea integrală a celor 24 de tabele existente au fost verificate. Au rămas 3 conturi, 16 achiziții, 16 comenzi și 12 premii. Site-ul public a trecut verificările de browser, inclusiv acțiunea de obiectiv pentru vizitatori și protejarea API-ului privat.
 
 Următoarea etapă este pregătită local, fără push sau publicare. Include V10 pentru stabilitatea cuvântului Wordle, istoricul personal paginat, filtre și replay fără recompensare suplimentară. Verificarea locală a trecut 181 de teste backend pe Java 25, 7 teste JavaScript și fluxurile reale de browser prin nginx. Producția rămâne la V9.
+
+Commiturile locale ulterioare adaugă limitarea autentificării per cont, parole frecvente respinse, verificarea în doi pași obligatorie pentru administrare (V12), sezoane lunare de clasament (V13) și întrebări pe paginile de produs, cu moderare (V14). Nimic din acestea nu este publicat; producția rămâne la V9 până la confirmarea proprietarului.
 
 ## Etapa 1 · Securitate și funcționare
 
@@ -55,7 +57,7 @@ Comparația, exportul CSV și verificatorul public au fost adăugate în aceast�
 
 1. Confirmarea adresei de email cu token cu expirare și utilizare unică.
 2. Resetarea parolei cu răspuns uniform, limite de încercări și invalidarea sesiunilor.
-3. MFA pentru administratori, cu coduri de recuperare și jurnal de modificări.
+3. MFA pentru administratori, cu coduri de recuperare și jurnal de modificări — implementată local, nepublicată. TOTP pentru orice cont, 10 coduri de recuperare de unică folosință, secret criptat, iar API-ul de administrare cere o sesiune confirmată cu codul.
 4. Listă de sesiuni și revocare individuală, inclusiv data ultimei utilizări — publicate și verificate. Logout-ul revocă tokenul pe server. Maximum 10 sesiuni active per cont.
 5. Sesiune în cookie HttpOnly, împreună cu protecția CSRF și reguli explicite SameSite.
 6. Verificarea eligibilității pentru premii costisitoare și recomandări, după activitate reală.
@@ -70,7 +72,7 @@ Serviciul de email și regulile pentru acordarea premiilor vor fi alese înainte
 | --- | --- |
 | Obiectiv de economisire | Implementat și verificat. Premiu țintă pe server, estimare prin calculul checkout, progres AP și o alertă per selecție când devine eligibil |
 | Provocări săptămânale | Obiective cu început și sfârșit, progres verificat și o singură revendicare |
-| Sezoane de clasament | Perioade arhivate, premii și reguli publice |
+| Sezoane de clasament | Implementate local, nepublicate. Luni calendaristice (ora României), top 10 după XP-ul lunii, minimum 300 XP, premii de 500/300/200/100 AP fără XP suplimentar, arhivă publică, numărătoare inversă și podiumuri pe profil |
 | Trasee de învățare | Colecții de quiz-uri pe Java, frontend, Python și DevOps |
 | Explicații după quiz | Caiet privat implementat local, nepublicat: întrebări și alegeri salvate, filtre pe categorie și greșeli, statistici și recapitulare interactivă fără AP. Resursele autorilor rămân de adăugat |
 | Istoric Wordle | Implementat local, nepublicat. Paginare, filtre, replay pentru rundele încheiate și distribuire cu scor și grilă fără litere |
@@ -92,14 +94,14 @@ Contractul administrativ pentru promoții este întărit local: editări condiț
 - Editor de produse — implementat și verificat local, nepublicat. Creare și editare cu previzualizare live, imagini din biblioteca locală, activare, marcaj „nou”, tip de livrare, nivel minim și limite. Stocul se ajustează separat; versiunile vechi nu pot suprascrie modificările concurente.
 - Editor de oferte și coduri promo — implementat și verificat local, nepublicat. Oferte imediate/programate, încheiere și anulare confirmate, coduri procentuale sau fixe, plafon, minim, expirare, utilizări, activare și simularea reducerii. Filtrele și paginarea se păstrează în URL; conflictele păstrează ciorna, iar schimbarea contului elimină pagina și confirmările.
 - Notificări deduplicate la începutul ofertelor programate, cu livrare persistentă și reîncercări. Notificările actuale pentru ofertele manuale sunt declanșate la crearea cu început imediat.
-- Cozi de moderare pentru recenzii și propuneri, cu motiv și istoric.
+- Cozi de moderare pentru recenzii și propuneri, cu motiv și istoric — implementate local, nepublicate. Secțiunea „Moderare” reunește întrebările fără răspuns, conținutul raportat și propunerile în așteptare; autorul primește motivul, iar decizia apare în jurnal.
 - Anunțuri către membri, cu previzualizare și confirmare a destinatarilor.
 - Căutare și filtrare în istoricul comenzilor, cu legături către produs — implementate și verificate local, nepublicate. Căutare după ID și numele istoric al produsului, status, livrare, perioadă și sortare; rezumate fără adrese sau vouchere.
 - Repetarea unei comenzi — implementată și verificată local, nepublicată. Previzualizare la prețurile actuale, păstrarea produselor existente în coș și confirmare legată de starea verificată. Dacă repetarea integrală nu este posibilă, coșul rămâne neschimbat; plata rămâne în checkout.
 - Rezervări de stoc cu expirare, pentru a limita blocarea inventarului.
 - Instrucțiuni de livrare specifice fiecărui premiu digital.
 - Integrare reală cu furnizorul de transport ales și actualizări verificate de status.
-- Întrebări despre produse, cu raportare, moderare și limite de publicare.
+- Întrebări despre produse, cu raportare, moderare și limite de publicare — implementate local, nepublicate. Răspunsurile celor care au primit premiul sunt marcate, iar ale echipei apar ca oficiale. Există voturi „util”, raportare, cel mult 5 întrebări și 20 de răspunsuri pe zi, notificări pentru autor și export GDPR.
 - Listă publică de funcții cerute și statusul deciziilor de produs.
 - Exporturi administrative limitate pe rol, cu jurnal și minimizarea datelor.
 

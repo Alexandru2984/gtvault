@@ -78,6 +78,12 @@ public class AdminDashboardService {
         community.put("pendingProposals", count("SELECT count(*) FROM reward_proposals WHERE status = 'PENDING'"));
         community.put("reportedReviews", count("""
                 SELECT count(DISTINCT r.id) FROM product_reviews r JOIN review_reports rep ON rep.review_id = r.id WHERE NOT r.hidden"""));
+        community.put("reportedQa", count("""
+                SELECT (SELECT count(DISTINCT q.id) FROM product_questions q JOIN product_qa_reports rep ON rep.question_id = q.id WHERE NOT q.hidden)
+                     + (SELECT count(DISTINCT a.id) FROM product_answers a JOIN product_qa_reports rep ON rep.answer_id = a.id WHERE NOT a.hidden)"""));
+        community.put("unansweredQuestions", count("""
+                SELECT count(*) FROM product_questions q JOIN users u ON u.id = q.user_id WHERE NOT q.hidden AND NOT u.banned
+                  AND NOT EXISTS (SELECT 1 FROM product_answers a WHERE a.question_id = q.id AND NOT a.hidden)"""));
         community.put("reviewsLast7Days", count("SELECT count(*) FROM product_reviews WHERE created_at > ?", week));
         community.put("wordlePlayersToday", count("SELECT count(*) FROM wordle_games WHERE game_date = ?", time.todayIso()));
 

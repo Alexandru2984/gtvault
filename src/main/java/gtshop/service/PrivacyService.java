@@ -45,6 +45,11 @@ public class PrivacyService {
         TABLES.put("reviews", "SELECT id, reward_id, rating, comment, created_at, updated_at, helpful_count, hidden FROM product_reviews WHERE user_id = ? ORDER BY created_at");
         TABLES.put("review_votes", "SELECT review_id, created_at FROM review_votes WHERE user_id = ?");
         TABLES.put("review_reports", "SELECT review_id, reason, created_at FROM review_reports WHERE user_id = ?");
+        TABLES.put("product_questions", "SELECT id, reward_id, body, created_at, hidden FROM product_questions WHERE user_id = ? ORDER BY created_at");
+        TABLES.put("product_answers", "SELECT id, question_id, body, official, helpful_count, created_at, hidden FROM product_answers WHERE user_id = ? ORDER BY created_at");
+        TABLES.put("product_answer_votes", "SELECT answer_id, created_at FROM product_answer_votes WHERE user_id = ?");
+        TABLES.put("product_qa_reports", "SELECT question_id, answer_id, reason, created_at FROM product_qa_reports WHERE user_id = ?");
+        TABLES.put("season_results", "SELECT season_id, rank, xp, prize FROM season_results WHERE user_id = ? ORDER BY season_id");
         TABLES.put("badges", "SELECT badge_code, badge_title, unlocked_at FROM user_badges WHERE user_id = ? ORDER BY unlocked_at");
         TABLES.put("quests", "SELECT quest_key, quest_type, title, reward_points, current_progress, target_progress, completed, claimed, quest_date FROM user_quests WHERE user_id = ? ORDER BY quest_date");
         TABLES.put("proposals", "SELECT id, title, category, description, status, votes_count, created_at FROM reward_proposals WHERE user_id = ? ORDER BY created_at");
@@ -118,6 +123,13 @@ public class PrivacyService {
         }
         entityManager.flush();
         entityManager.detach(u);
+        // Voturile „util” date de cont dispar odata cu el; contoarele publice trebuie sa ramana exacte.
+        jdbc.update("""
+                UPDATE product_reviews r SET helpful_count = greatest(r.helpful_count - 1, 0)
+                FROM review_votes v WHERE v.review_id = r.id AND v.user_id = ?""", userId);
+        jdbc.update("""
+                UPDATE product_answers a SET helpful_count = greatest(a.helpful_count - 1, 0)
+                FROM product_answer_votes v WHERE v.answer_id = a.id AND v.user_id = ?""", userId);
         int deleted = jdbc.update("DELETE FROM users WHERE id = ?", userId);
         log.info("Cont sters la cererea utilizatorului (randuri: {})", deleted);
         return Map.of("success", true, "message", "Contul și toate datele tale au fost șterse definitiv. Ne pare rău că pleci!");

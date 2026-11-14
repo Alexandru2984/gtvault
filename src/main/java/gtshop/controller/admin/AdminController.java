@@ -233,6 +233,32 @@ public class AdminController {
         return community.moderateReview(id, body.hidden() != null && body.hidden(), body.reason());
     }
 
+    @GetMapping("/qa/reported")
+    @Operation(summary = "Întrebările și răspunsurile raportate")
+    public List<Map<String, Object>> reportedQa(@RequestParam(defaultValue = "false") boolean includeHidden) {
+        return community.reportedQa(includeHidden);
+    }
+
+    @GetMapping("/qa/unanswered")
+    @Operation(summary = "Întrebările fără răspuns, cele mai vechi primele")
+    public List<Map<String, Object>> unansweredQa() {
+        return community.unansweredQuestions();
+    }
+
+    @PostMapping("/questions/{id}/moderate")
+    @RateLimit(name = "admin-write", limit = 300, windowSeconds = 60)
+    @Operation(summary = "Ascunde o întrebare sau o aprobă (închizând rapoartele)")
+    public Map<String, Object> moderateQuestion(@PathVariable String id, @RequestBody ModerationRequest body) {
+        return community.moderateQa(true, id, body.hidden() != null && body.hidden(), body.reason());
+    }
+
+    @PostMapping("/answers/{id}/moderate")
+    @RateLimit(name = "admin-write", limit = 300, windowSeconds = 60)
+    @Operation(summary = "Ascunde un răspuns sau îl aprobă (închizând rapoartele)")
+    public Map<String, Object> moderateAnswer(@PathVariable String id, @RequestBody ModerationRequest body) {
+        return community.moderateQa(false, id, body.hidden() != null && body.hidden(), body.reason());
+    }
+
     @PostMapping("/notifications/broadcast")
     @RateLimit(name = "admin-broadcast", limit = 5, windowSeconds = 3600)
     @Operation(summary = "Trimite un anunț tuturor membrilor activi")
