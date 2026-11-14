@@ -53,3 +53,40 @@ export function setMeta({ title, description, path = location.pathname, noindex 
     document.head.append(s);
   }
 }
+
+/** Lista de navigare pentru motoarele de cautare: perechi [nume, cale]. */
+export function breadcrumbSchema(items) {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE.origin + path })),
+  };
+}
+
+/**
+ * Schema unui premiu, comuna paginii live si HTML-ului generat la build. Ratingul se include doar
+ * in pagina live, unde este mereu actual; HTML-ul static se regenereaza numai la publicare.
+ */
+export function productSchema(reward, image, { rating = true } = {}) {
+  const path = `/produs/${encodeURIComponent(reward.id)}`;
+  const url = SITE.origin + path;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Product',
+        '@id': `${url}#produs`,
+        name: reward.name,
+        description: String(reward.fullDescription || reward.description || '').slice(0, 500),
+        sku: reward.id,
+        category: reward.category,
+        image: SITE.origin + image,
+        url,
+        brand: { '@type': 'Brand', name: 'Generația Tech' },
+        ...(rating && reward.reviewCount ? { aggregateRating: {
+          '@type': 'AggregateRating', ratingValue: reward.rating, reviewCount: reward.reviewCount, bestRating: 5, worstRating: 1,
+        } } : {}),
+      },
+      breadcrumbSchema([['Magazin', '/magazin'], [reward.category, `/magazin?cat=${encodeURIComponent(reward.category)}`], [reward.name, path]]),
+    ],
+  };
+}

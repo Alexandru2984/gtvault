@@ -1,5 +1,7 @@
 import { html, join, mount } from '../dom.js';
-import { setMeta } from '../seo.js';
+import { setMeta, SITE } from '../seo.js';
+
+export const HELP_DESCRIPTION = 'Cum câștigi puncte de activitate, comanzi premii și îți gestionezi contul RewardHub.';
 
 const questions = [
   ['Cum câștig puncte de activitate?', html`Revendică recompensa zilnică, răspunde la quiz și termină misiunile din <a href="/activitati">Activități</a>. Poți juca și <a href="/wordle">Tech Wordle</a>. Soldul și mișcările apar în <a href="/istoric">istoricul de puncte</a>.`],
@@ -7,14 +9,35 @@ const questions = [
   ['Unde găsesc voucherul sau AWB-ul?', html`Deschide comanda din <a href="/comenzi">Comenzile mele</a>. Codul digital apare lângă produs, iar AWB-ul apare după ce echipa îl adaugă la expediere.`],
   ['Cum verific un cod digital?', html`Deschide <a href="/vouchere">verificatorul de vouchere</a> și introdu codul primit. Vezi produsul și dacă voucherul este activ, folosit sau anulat.`],
   ['Pot anula o comandă?', html`Deschide comanda și verifică dacă apare opțiunea de anulare. Pentru o comandă eligibilă, punctele revin în sold după anulare.`],
+  ['Cum funcționează sezoanele de clasament?', html`Fiecare lună calendaristică este un sezon. La final, primii 10 membri după XP-ul strâns în lună, cu minimum 300 XP, primesc AP: 500, 300, 200, apoi câte 100. Urmărește clasamentul live în tabul <a href="/clasament?p=season">Sezoane</a>.`],
+  ['Pot întreba ceva despre un premiu înainte să-l revendic?', html`Da. Pe pagina fiecărui premiu găsești secțiunea „Întrebări și răspunsuri”. Răspund membrii care au primit premiul și echipa RewardHub, iar răspunsurile echipei sunt marcate ca oficiale. Primești o notificare când apare un răspuns.`],
+  ['Cum îmi protejez contul cu verificarea în doi pași?', html`În <a href="/profil?tab=setari">setările contului</a> pornești configurarea, adaugi cheia într-o aplicație de autentificare și salvezi cele 10 coduri de recuperare. La fiecare autentificare îți cerem și codul de 6 cifre din aplicație.`],
   ['Cum îmi schimb parola sau descarc datele?', html`Găsești ambele opțiuni în <a href="/profil?tab=setari">setările contului</a>. Tot acolo poți deconecta celelalte sesiuni sau cere ștergerea contului.`],
 ];
 
-export default function help({ root }) {
-  setMeta({ title: 'Întrebări frecvente', description: 'Cum câștigi puncte de activitate, comanzi premii și îți gestionezi contul RewardHub.' });
-  mount(root, html`<section class="stack narrow">
+/** Continutul paginii, folosit si la generarea HTML-ului static pentru motoarele de cautare. */
+export function helpContent() {
+  return html`<section class="stack narrow">
     <h1>Întrebări frecvente</h1>
     ${join(questions, ([question, answer]) => html`<details class="card card-pad"><summary class="strong">${question}</summary><p class="muted mt-1">${answer}</p></details>`)}
     <p>Ai nevoie de ajutor cu o comandă? Scrie la <a href="mailto:984.alexmihai@proton.me">984.alexmihai@proton.me</a> și include numărul comenzii.</p>
-  </section>`);
+  </section>`;
+}
+
+/** Date structurate FAQPage; linkurile interne devin absolute. */
+export function helpSchema(origin) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: questions.map(([name, answer]) => ({
+      '@type': 'Question',
+      name,
+      acceptedAnswer: { '@type': 'Answer', text: String(answer).replace(/href="\//g, `href="${origin}/`) },
+    })),
+  };
+}
+
+export default function help({ root }) {
+  setMeta({ title: 'Întrebări frecvente', description: HELP_DESCRIPTION, jsonld: helpSchema(SITE.origin) });
+  mount(root, helpContent());
 }

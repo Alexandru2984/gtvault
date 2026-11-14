@@ -6,7 +6,7 @@ import {
   productBadges, wishButton, stars, apAmount, FULFILLMENT, tierName, productGrid, skeletonPage, avatar, countdownEl,
   emptyState, loginPrompt, progress, compareButton,
 } from '../components.js';
-import { setMeta, SITE } from '../seo.js';
+import { setMeta, productSchema, SITE } from '../seo.js';
 import { isAuthed, state } from '../store.js';
 import { addToCart } from '../actions.js';
 import { navigate } from '../router.js';
@@ -39,17 +39,7 @@ export default async function product({ root, params, signal, alive }) {
     title: r.name,
     description: `${r.description}. ${r.fullDescription || ''} Revendică-l cu ${num(r.deal ? r.deal.dealPrice : r.price)} AP în RewardHub.`.slice(0, 300),
     image: productImage(r),
-    jsonld: {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: r.name,
-      description: r.fullDescription || r.description,
-      sku: r.id,
-      category: r.category,
-      image: SITE.origin + productImage(r),
-      brand: { '@type': 'Brand', name: 'Generația Tech' },
-      ...(r.reviewCount ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: r.rating, reviewCount: r.reviewCount, bestRating: 5, worstRating: 1 } } : {}),
-    },
+    jsonld: productSchema(r, productImage(r)),
   });
 
   mount(root, html`<div class="page">

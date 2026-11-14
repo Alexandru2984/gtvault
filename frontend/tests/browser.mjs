@@ -183,6 +183,9 @@ try {
   assert.notEqual(refreshedProduct.headers()['content-security-policy'], initialProduct.headers()['content-security-policy']);
   assert.match(refreshedProduct.headers()['content-security-policy'], /'nonce-[a-f0-9]{32}'/);
   assert.ok((await (await context.request.get(origin + '/sitemap.xml')).text()).includes('/produs/rew-templatecv'));
+  assert.match(await page.locator('#page-jsonld').textContent(), /"BreadcrumbList"/, 'live product page publishes breadcrumbs');
+  const helpHtml = await (await context.request.get(origin + '/ajutor')).text();
+  assert.ok(helpHtml.includes('"@type":"FAQPage"') && helpHtml.includes('Cum funcționează sezoanele de clasament?'), 'static FAQ with structured data');
   assert.equal((await context.request.get(origin + '/js/missing.js')).status(), 404);
   assert.match((await context.request.get(origin + '/admin')).headers()['x-robots-tag'], /noindex/);
 

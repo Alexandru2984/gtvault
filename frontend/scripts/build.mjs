@@ -1,8 +1,9 @@
 import { chmod, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { esc, productImage } from '../js/dom.js';
-import { SITE } from '../js/seo.js';
+import { SITE, productSchema } from '../js/seo.js';
 import { legalContent } from '../js/views/legal.js';
+import { HELP_DESCRIPTION, helpContent, helpSchema } from '../js/views/help.js';
 
 const catalogUrl = process.env.REWARDHUB_CATALOG_URL;
 if (!catalogUrl) throw new Error('Set REWARDHUB_CATALOG_URL to the catalog API for this release.');
@@ -49,19 +50,20 @@ await writeFile(path.join(output, 'pages/magazin.html'), page('Magazin de premii
 const publicPages = [
   ['/activitati', 'Activități', 'Quiz, recompensă zilnică și misiuni pentru membrii comunității Generația Tech.'],
   ['/wordle', 'Tech Wordle', 'Descoperă cuvântul tehnic al zilei și câștigă puncte de activitate.'],
-  ['/clasament', 'Clasament', 'Urmărește clasamentele comunității după activitate și streak.'],
+  ['/clasament', 'Clasament', 'Clasamente săptămânale și lunare, plus sezoane cu premii în AP pentru cei mai activi membri.'],
   ['/bresle', 'Bresle', 'Descoperă breslele comunității și progresul lor în clasament.'],
   ['/comunitate', 'Comunitate', 'Propune recompense și votează ideile celorlalți membri.'],
-  ['/ajutor', 'Întrebări frecvente', 'Cum câștigi puncte, comanzi premii și gestionezi contul RewardHub.'],
+  ['/ajutor', 'Întrebări frecvente', HELP_DESCRIPTION],
   ['/confidentialitate', 'Confidențialitate', 'Informații despre datele folosite în RewardHub și opțiunile contului.'],
   ['/termeni', 'Reguli de utilizare', 'Reguli pentru puncte, recompense, comenzi și participarea în comunitate.'],
 ];
 for (const [pathname, title, description] of publicPages) {
   const content = ['/confidentialitate', '/termeni'].includes(pathname)
     ? String(legalContent(pathname === '/confidentialitate'))
-    : `<section class="page"><h1>${esc(title)}</h1><p>${esc(description)}</p><noscript><p>Activează JavaScript pentru funcțiile interactive.</p></noscript></section>`;
+    : pathname === '/ajutor' ? String(helpContent())
+      : `<section class="page"><h1>${esc(title)}</h1><p>${esc(description)}</p><noscript><p>Activează JavaScript pentru funcțiile interactive.</p></noscript></section>`;
   await writeFile(path.join(output, 'pages', pathname.slice(1) + '.html'), page(`${title} · RewardHub`, description, pathname,
-    content));
+    content, pathname === '/ajutor' ? helpSchema(SITE.origin) : null));
 }
 
 const productPaths = [];
@@ -71,12 +73,12 @@ for (const reward of rewards) {
   productPaths.push(pathname);
   const description = String(reward.fullDescription || reward.description || '').slice(0, 300);
   const image = productImage(reward);
-  const schema = {
-    '@context': 'https://schema.org', '@type': 'Product', name: reward.name, description,
-    sku: reward.id, category: reward.category, image: SITE.origin + image, url: SITE.origin + pathname,
-  };
-  const content = `<article class="page stack"><a href="/magazin">Magazin</a><h1>${esc(reward.name)}</h1>
-    <img src="${esc(image)}" alt="${esc(reward.name)}" width="240" height="240"><p>${esc(description)}</p></article>`;
+  const schema = productSchema(reward, image, { rating: false });
+  const category = `/magazin?cat=${encodeURIComponent(reward.category)}`;
+  const content = `<article class="page stack"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/magazin">Magazin</a> ›
+    <a href="${esc(category)}">${esc(reward.category)}</a></nav><h1>${esc(reward.name)}</h1>
+    <img src="${esc(image)}" alt="${esc(reward.name)}" width="240" height="240"><p>${esc(description)}</p>
+    <p><a href="${esc(pathname)}#intrebari">Întrebări și răspunsuri despre ${esc(reward.name)}</a></p></article>`;
   await writeFile(path.join(output, 'pages', `produs/${reward.id}.html`), page(`${reward.name} · RewardHub`, description, pathname, content, schema));
 }
 const sitemapPaths = ['/', '/magazin', ...publicPages.map(([pathname]) => pathname), ...productPaths];
