@@ -75,6 +75,18 @@ După reluarea scrierilor, restaurarea unui dump vechi poate pierde comenzi sau 
 
 Înregistrarea creează un cont USER. După verificarea identității persoanei și a contului exact, operatorul poate acorda rolul printr-o sesiune administrativă PostgreSQL. În aceeași intervenție se incrementează `token_version` și se consemnează motivul și identificatorul contului. Revocarea folosește aceeași procedură. Emailul declarat la înscriere nu acordă privilegii.
 
+## Verificare în doi pași — V12, locală
+
+V12 adaugă `user_mfa`, `user_mfa_recovery_codes` și coloana `user_sessions.mfa_at`. Migrarea este aditivă și nu modifică datele existente.
+
+Administrarea cere o sesiune confirmată cu codul TOTP sau cu un cod de recuperare. După publicare, un administrator autentificat doar cu parola vede în `/admin` pașii de activare. Activarea din setări confirmă sesiunea curentă și închide celelalte sesiuni ale contului. Pentru o urgență se poate porni temporar cu `ADMIN_MFA_REQUIRED=false`, apoi se revine la valoarea implicită.
+
+Secretele TOTP sunt criptate AES-GCM cu o cheie derivată din `MFA_SECRET` sau, dacă lipsește, din `JWT_SECRET`. Rotirea cheii folosite face secretele existente indisponibile. În acest caz membrii intră cu un cod de recuperare și reconfigurează aplicația. Recomandare: setează un `MFA_SECRET` separat de cel puțin 32 de caractere înainte de prima activare și nu îl mai schimba.
+
+Dacă un administrator pierde atât telefonul, cât și codurile, operatorul verifică identitatea persoanei. Apoi, într-o sesiune PostgreSQL administrativă, șterge rândul contului din `user_mfa` și incrementează `users.token_version`. Ștergerea elimină prin cascadă și codurile de recuperare. Intervenția se consemnează, iar persoana activează din nou 2FA la următoarea autentificare.
+
+Nginx limitează `/auth/mfa/verify` în aceeași zonă cu autentificarea și înregistrarea. Aplicația permite 5 încercări pentru fiecare pas de verificare, valabil 5 minute, iar eșecurile intră în limitele per cont.
+
 ## Sesiuni revocabile
 
 Migrarea V7 adaugă registrul de sesiuni. JWT-urile emise anterior nu au o intrare în registru și necesită autentificare nouă după publicare. Fiecare cont poate avea maximum 10 sesiuni active. O autentificare suplimentară o închide pe cea mai veche. Din setările contului se pot verifica dispozitivul estimat, ultima utilizare și expirarea, apoi închide individual celelalte sesiuni.

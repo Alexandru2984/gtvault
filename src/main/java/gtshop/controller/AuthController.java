@@ -63,14 +63,17 @@ public class AuthController {
     @Operation(summary = "Deconectează toate sesiunile (invalidează token-urile emise anterior)")
     @RateLimit(name = "logout-all", limit = 5, windowSeconds = 3600)
     public AuthResponse logoutAll(HttpServletRequest http) {
-        return authService.logoutEverywhere(currentUser.requireId(), http.getHeader("User-Agent"));
+        var user = currentUser.require();
+        return authService.logoutEverywhere(user.id(), http.getHeader("User-Agent"), user.mfa());
     }
 
     @PostMapping("/password")
     @Operation(summary = "Schimbă parola contului")
     @RateLimit(name = "password-change", limit = 5, windowSeconds = 900)
     public AuthResponse changePassword(@Valid @RequestBody PasswordChangeRequest request, HttpServletRequest http) {
-        return authService.changePassword(currentUser.requireId(), request.currentPassword(), request.newPassword(), http.getHeader("User-Agent"));
+        var user = currentUser.require();
+        return authService.changePassword(user.id(), request.currentPassword(), request.newPassword(),
+                http.getHeader("User-Agent"), user.mfa());
     }
 
     @GetMapping("/sessions")

@@ -29,7 +29,7 @@ class AdminCatalogEditorIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void administrator() throws Exception {
         admin = register();
-        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin.id());
+        promoteToAdmin(admin);
     }
 
     @AfterEach

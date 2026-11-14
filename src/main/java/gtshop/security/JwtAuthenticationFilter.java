@@ -1,5 +1,6 @@
 package gtshop.security;
 
+import gtshop.config.AppProperties;
 import gtshop.model.UserProfile;
 import gtshop.repository.UserRepository;
 import gtshop.service.SessionService;
@@ -27,11 +28,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenProvider tokenProvider;
     private final UserRepository userRepository;
     private final SessionService sessions;
+    private final boolean adminMfaRequired;
 
-    public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, UserRepository userRepository, SessionService sessions) {
+    public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, UserRepository userRepository, SessionService sessions,
+                                   AppProperties props) {
         this.tokenProvider = tokenProvider;
         this.userRepository = userRepository;
         this.sessions = sessions;
+        this.adminMfaRequired = props.isAdminMfaRequired();
     }
 
     @Override
@@ -41,13 +45,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             tokenProvider.parse(header.substring(7).trim()).ifPresent(claims -> {
                 UserProfile user = userRepository.findById(claims.userId()).orElse(null);
-                if (user != null && !user.isBanned() && user.getTokenVersion() == claims.tokenVersion()
-                        && sessions.accepts(claims)) {
-                    AuthUser principal = new AuthUser(user.getId(), user.getRole(), claims.sessionId());
-                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()));
+                if (user == null || user.isBanned() || user.getTokenVersion() != claims.tokenVersion()) {
+                    return;
+                }
+                sessions.accepts(claims).ifPresent(session -> {
+                    AuthUser principal = new AuthUser(user.getId(), user.getRole(), claims.sessionId(), session.mfaVerified());
+                    // Rolul ADMIN se acorda numai sesiunilor confirmate cu al doilea factor.
+                    String granted = user.isAdmin() && adminMfaRequired && !session.mfaVerified()
+                            ? UserProfile.ROLE_USER : user.getRole();
+                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + granted));
                     var auth = new UsernamePasswordAuthenticationToken(principal, null, authorities);
                     SecurityContextHolder.getContext().setAuthentication(auth);
-                }
+                });
             });
         }
         chain.doFilter(request, response);

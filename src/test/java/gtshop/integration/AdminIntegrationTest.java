@@ -25,7 +25,7 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void createAdmin() throws Exception {
         admin = register();
-        jdbc.update("update users set role = 'ADMIN' where id = ?", admin.id());
+        promoteToAdmin(admin);
         jdbc.update("update rewards set stock_count = 9999, in_stock = true, active = true where id in ('rew-templatecv', 'rew-udemy')");
         jdbc.update("update rewards set stock_count = 300, in_stock = true where id = 'rew-sticker'");
     }
@@ -353,7 +353,7 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
     void usersCanBeSearchedAdjustedAndSuspended() throws Exception {
         TestUser u = register();
         TestUser otherAdmin = register();
-        jdbc.update("update users set role = 'ADMIN' where id = ?", otherAdmin.id());
+        promoteToAdmin(otherAdmin);
 
         JsonNode found = readJson(mvc.perform(getAs("/api/admin/users?q=" + u.email().toUpperCase(), admin)).andReturn());
         assertThat(found.at("/items/0/id").asText()).isEqualTo(u.id());

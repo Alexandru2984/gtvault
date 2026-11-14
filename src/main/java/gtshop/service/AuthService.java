@@ -11,6 +11,7 @@ import gtshop.util.Ids;
 import gtshop.util.InputSanitizer;
 import gtshop.util.PasswordPolicy;
 import gtshop.security.LoginThrottle;
+import gtshop.security.MfaChallenges;
 import gtshop.web.ApiException;
 import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -34,12 +35,14 @@ public class AuthService {
     private final NotificationService notifications;
     private final BadgeService badges;
     private final LoginThrottle throttle;
+    private final MfaService mfa;
+    private final MfaChallenges challenges;
     /** Hash folosit cand email-ul nu exista, ca timpul de raspuns sa nu dezvaluie conturile. */
     private final String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, SessionService sessions,
                        WalletService wallet, NotificationService notifications,
-                       BadgeService badges, LoginThrottle throttle) {
+                       BadgeService badges, LoginThrottle throttle, MfaService mfa, MfaChallenges challenges) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.sessions = sessions;
@@ -47,6 +50,8 @@ public class AuthService {
         this.notifications = notifications;
         this.badges = badges;
         this.throttle = throttle;
+        this.mfa = mfa;
+        this.challenges = challenges;
         this.dummyHash = passwordEncoder.encode("dummy-password-for-timing-" + Ids.code(8));
     }
 
@@ -156,24 +161,66 @@ public class AuthService {
         if (user.isBanned()) {
             throw ApiException.forbidden("Contul este suspendat. Contactează echipa Generația Tech.");
         }
+        if (mfa.isEnabled(user.getId())) {
+            // Parola este corecta, dar sesiunea se emite numai dupa al doilea factor.
+            String challenge = challenges.create(user.getId(), user.getTokenVersion(), rawEmail)
+                    .orElseThrow(() -> ApiException.tooManyRequests("Prea multe autentificări în curs. Încearcă din nou."));
+            return AuthResponse.mfa(challenge);
+        }
         throttle.success(rawEmail, clientIp);
         var issued = sessions.issue(user, userAgent);
         return AuthResponse.ok("Autentificare reușită!", issued.token(), issued.expiresAt(), UserSummary.of(user));
     }
 
+    /** Al doilea pas al autentificarii: codul TOTP sau un cod de recuperare pentru provocarea primita. */
+    @Transactional
+    public AuthResponse verifyMfa(String challengeId, String code, String userAgent, String clientIp) {
+        var initial = challenges.peek(challengeId).orElseThrow(AuthService::expiredChallenge);
+        if (throttle.blocked(initial.email(), clientIp)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_THROTTLED",
+                    "Prea multe încercări nereușite pentru acest cont. Încearcă din nou mai târziu.");
+        }
+        UserProfile user = wallet.lockForAdmin(initial.userId());
+        // Recitim provocarea dupa blocare: incercarile simultane sunt numarate strict.
+        var challenge = challenges.peek(challengeId).orElseThrow(AuthService::expiredChallenge);
+        if (user.isBanned() || user.getTokenVersion() != challenge.tokenVersion()) {
+            challenges.consume(challengeId);
+            throw expiredChallenge();
+        }
+        String kind = mfa.consume(user, code);
+        if (kind == null) {
+            challenges.failed(challengeId);
+            throttle.failure(challenge.email(), clientIp);
+            throw MfaService.invalidCode();
+        }
+        challenges.consume(challengeId);
+        throttle.success(challenge.email(), clientIp);
+        var issued = sessions.issue(user, userAgent, true);
+        String message = "recovery".equals(kind)
+                ? "Autentificare reușită cu un cod de recuperare. Generează coduri noi dacă rămâi fără."
+                : "Autentificare reușită!";
+        return AuthResponse.ok(message, issued.token(), issued.expiresAt(), UserSummary.of(user));
+    }
+
+    private static ApiException expiredChallenge() {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "MFA_CHALLENGE_EXPIRED",
+                "Pasul de verificare a expirat. Autentifică-te din nou cu email și parolă.");
+    }
+
     /** Invalideaza toate token-urile emise anterior pentru acest cont. */
     @Transactional
-    public AuthResponse logoutEverywhere(String userId, String userAgent) {
+    public AuthResponse logoutEverywhere(String userId, String userAgent, boolean mfaVerified) {
         UserProfile user = wallet.lock(userId);
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         sessions.revokeAll(userId);
-        var issued = sessions.issue(user, userAgent);
+        var issued = sessions.issue(user, userAgent, mfaVerified && mfa.isEnabled(userId));
         return AuthResponse.ok("Toate celelalte sesiuni au fost deconectate.", issued.token(), issued.expiresAt(), UserSummary.of(user));
     }
 
     @Transactional
-    public AuthResponse changePassword(String userId, String currentPassword, String newPassword, String userAgent) {
+    public AuthResponse changePassword(String userId, String currentPassword, String newPassword, String userAgent,
+                                       boolean mfaVerified) {
         UserProfile user = wallet.lock(userId);
         if (user.getPassword() == null || !passwordEncoder.matches(currentPassword == null ? "" : currentPassword, user.getPassword())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "WRONG_PASSWORD", "Parola curentă nu este corectă.");
@@ -186,7 +233,7 @@ public class AuthService {
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         sessions.revokeAll(userId);
-        var issued = sessions.issue(user, userAgent);
+        var issued = sessions.issue(user, userAgent, mfaVerified && mfa.isEnabled(userId));
         return AuthResponse.ok("Parola a fost schimbată. Celelalte sesiuni au fost deconectate.",
                 issued.token(), issued.expiresAt(), UserSummary.of(user));
     }

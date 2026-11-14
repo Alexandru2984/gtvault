@@ -61,7 +61,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/vouchers/verify").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/mfa/verify",
+                        "/api/vouchers/verify").permitAll()
                 .requestMatchers(HttpMethod.GET,
                         "/api/rewards", "/api/rewards/**",
                         "/api/flash-deals",
@@ -80,11 +81,22 @@ public class SecurityConfig {
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) -> writeJson(res, HttpServletResponse.SC_UNAUTHORIZED,
                         "UNAUTHORIZED", "Trebuie să fii autentificat."))
-                .accessDeniedHandler((req, res, ex) -> writeJson(res, HttpServletResponse.SC_FORBIDDEN,
-                        "FORBIDDEN", "Nu ai acces la această resursă.")))
+                .accessDeniedHandler((req, res, ex) -> {
+                    if (pendingAdminMfa()) {
+                        writeJson(res, HttpServletResponse.SC_FORBIDDEN, "ADMIN_MFA_REQUIRED",
+                                "Administrarea cere autentificarea în doi pași. Activeaz-o din profil sau reconectează-te cu codul din aplicație.");
+                    } else {
+                        writeJson(res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Nu ai acces la această resursă.");
+                    }
+                }))
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private static boolean pendingAdminMfa() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof AuthUser user && user.isAdmin() && !user.mfa();
     }
 
     private void writeJson(HttpServletResponse res, int status, String code, String message) throws IOException {

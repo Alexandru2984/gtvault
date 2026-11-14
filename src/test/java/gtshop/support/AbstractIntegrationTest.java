@@ -123,6 +123,15 @@ public abstract class AbstractIntegrationTest {
         return new TestUser(res.at("/user/id").asText(), email, res.path("token").asText(), res.at("/user/referralCode").asText());
     }
 
+    /**
+     * Administrator cu sesiunile curente marcate ca fiind confirmate prin 2FA. Fluxul real de
+     * activare si autentificare cu cod este acoperit separat in TwoFactorIntegrationTest.
+     */
+    protected void promoteToAdmin(TestUser user) {
+        jdbc.update("update users set role = 'ADMIN' where id = ?", user.id());
+        jdbc.update("update user_sessions set mfa_at = now() where user_id = ?", user.id());
+    }
+
     /** Pune soldul direct in baza de date (doar pentru pregatirea testelor). */
     protected void setPoints(TestUser user, int points) {
         jdbc.update("update users set activity_points = ? where id = ?", points, user.id());

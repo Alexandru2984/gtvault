@@ -10,6 +10,7 @@ import { busy, celebrate, confirmDialog, copyText, downloadBlob, handleError, mo
 import { toggleTheme, currentTheme } from '../theme-toggle.js';
 import { passwordProblem } from './auth.js';
 import { sessionSettings } from '../session-settings.js';
+import { twoFactorSettings } from '../two-factor-settings.js';
 
 const TABS = {
   general: 'General',
@@ -312,6 +313,7 @@ async function setari({ body, signal, alive, rerender }) {
       <p class="small muted">Ai uitat contul deschis pe alt dispozitiv? Deconectează toate celelalte sesiuni.</p>
       <button class="btn btn-ghost" type="button" data-logout-all>${icon('logout')} Deconectează celelalte dispozitive</button>
     </section>
+    <section class="card card-pad stack" data-mfa-panel aria-label="Verificare în doi pași"></section>
     <section class="card card-pad stack" data-session-panel aria-label="Sesiuni active"></section>
     <section class="card card-pad stack" aria-labelledby="ap-h">
       <h2 class="card-title" id="ap-h">${icon('sun')} Aspect</h2>
@@ -331,7 +333,15 @@ async function setari({ body, signal, alive, rerender }) {
   </div>`);
 
   const sessions = await sessionSettings(qs('[data-session-panel]', body), { signal, alive });
+  let twoFactor;
+  try {
+    twoFactor = await twoFactorSettings(qs('[data-mfa-panel]', body), { signal, alive });
+  } catch (err) {
+    sessions.cleanup();
+    throw err;
+  }
   const offs = [
+    on(body, 'mfa-changed', '[data-mfa-panel]', () => sessions.refresh().catch(handleError)),
     on(body, 'submit', '#profile-form', async (e, form) => {
       e.preventDefault();
       const d = formData(form);
@@ -395,7 +405,7 @@ async function setari({ body, signal, alive, rerender }) {
     })),
     on(body, 'click', '[data-delete-account]', () => deleteAccount()),
   ];
-  return () => { sessions.cleanup(); offs.forEach((off) => off()); };
+  return () => { sessions.cleanup(); twoFactor.cleanup(); offs.forEach((off) => off()); };
 }
 
 function deleteAccount() {

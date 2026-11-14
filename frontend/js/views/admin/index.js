@@ -6,7 +6,7 @@ import { icon } from '../../icons.js';
 import { navigate, reload } from '../../router.js';
 import { setMeta } from '../../seo.js';
 import { busy, modal, handleError, toastOk } from '../../ui.js';
-import { state, isAdmin } from '../../store.js';
+import { state, isAdmin, endSession } from '../../store.js';
 import { adminCatalog } from './catalog.js';
 import { adminPromotions } from './promotions.js';
 
@@ -37,6 +37,27 @@ export default async function admin({ root, params, query, signal, alive }) {
   const title = SECTIONS[section][0];
   setMeta({ title: `Administrare · ${title}`, noindex: true });
   mount(root, skeletonPage());
+  // Administrarea cere o sesiune confirmata cu al doilea factor; afisam pasii inainte de orice date.
+  const mfa = await get('/auth/mfa', { signal });
+  if (!active()) return undefined;
+  if (mfa.requiredForAdmin && !mfa.sessionVerified) {
+    mount(root, html`<section class="card card-pad stack admin-mfa" aria-labelledby="admin-mfa-h">
+      <span class="big-emoji" aria-hidden="true">🔐</span>
+      <h1 id="admin-mfa-h">Administrarea cere verificarea în doi pași</h1>
+      ${mfa.enabled
+        ? html`<p class="muted">Sesiunea aceasta a fost deschisă fără codul din aplicație. Deconectează-te și intră din nou cu email, parolă și cod.</p>
+          <button class="btn btn-primary" type="button" data-relogin>Autentifică-te din nou</button>`
+        : html`<p class="muted">Pentru a proteja comenzile, soldurile și catalogul, contul de administrator trebuie să folosească un cod generat de telefon pe lângă parolă. Configurarea durează un minut.</p>
+          <a class="btn btn-primary" href="/profil?tab=setari">${icon('lock')} Activează din setări</a>`}
+    </section>`);
+    qs('[data-relogin]', root)?.addEventListener('click', async () => {
+      const next = location.pathname + location.search;
+      await post('/auth/logout').catch(() => {});
+      endSession();
+      navigate(`/autentificare?next=${encodeURIComponent(next)}`, { replace: true });
+    });
+    return undefined;
+  }
   const embedded = ['rewards', 'deals', 'promos'].includes(section);
   const data = embedded ? null : await get(`${adminApi(section, id)}${searchParams(id ? null : { q: query.q, status: query.status, page })}`, { signal });
   if (!active()) return;

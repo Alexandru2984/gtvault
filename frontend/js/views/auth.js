@@ -1,4 +1,4 @@
-import { html, mount, join, qs, on, formData } from '../dom.js';
+import { html, mount, join, qs, on, formData, fragment } from '../dom.js';
 import { post, get } from '../api.js';
 import { icon } from '../icons.js';
 import { setMeta } from '../seo.js';
@@ -58,8 +58,43 @@ export default function auth({ root, query, alive }) {
     </section>
   </div>`);
 
-  const form = qs('form', root);
-  const err = qs('.form-error', root);
+  const card = qs('.auth-card', root);
+  const form = qs('form[data-auth]', root);
+  const err = qs('.form-error', form);
+
+  const finish = (res, registered) => {
+    startSession(res);
+    refreshAll();
+    if (registered) {
+      clearReferral();
+      confetti();
+      toastOk(res.message || 'Cont creat!', { title: `Bun venit, ${res.user.name}!`, icon: '🎉', timeout: 6000 });
+      navigate(next, { replace: true });
+      onboarding();
+    } else {
+      toast(`Bine ai revenit, ${res.user.name.split(' ')[0]}! 👋`, { type: 'success' });
+      navigate(next, { replace: true });
+    }
+  };
+
+  const showMfaStep = (challenge) => {
+    form.hidden = true;
+    qs('[role=tablist]', card).hidden = true;
+    qs('[data-mfa]', card)?.remove();
+    const step = fragment(mfaForm());
+    card.append(step);
+    step.dataset.challenge = challenge;
+    qs('#f-code', step).focus();
+  };
+
+  const restoreLogin = (message) => {
+    qs('[data-mfa]', card)?.remove();
+    form.hidden = false;
+    qs('[role=tablist]', card).hidden = false;
+    form.elements.password.value = '';
+    if (message) fail(message, 'password');
+    else form.elements.password.focus();
+  };
   const fail = (m, field) => {
     err.textContent = m;
     err.hidden = false;
@@ -85,9 +120,10 @@ export default function auth({ root, query, alive }) {
     }),
     on(root, 'input', 'input', (e, input) => {
       input.removeAttribute('aria-invalid');
-      err.hidden = true;
+      const box = input.form && qs('.form-error', input.form);
+      if (box) box.hidden = true;
     }),
-    on(root, 'submit', 'form', async (e) => {
+    on(root, 'submit', 'form[data-auth]', async (e) => {
       e.preventDefault();
       err.hidden = true;
       const d = formData(form);
@@ -107,18 +143,8 @@ export default function auth({ root, query, alive }) {
             ? await post('/auth/register', { name: d.name, email: d.email, password: d.password, referralCode: d.referralCode || null }, { auth: false })
             : await post('/auth/login', { email: d.email, password: d.password }, { auth: false });
           if (!alive()) return;
-          startSession(res);
-          refreshAll();
-          if (isRegister) {
-            clearReferral();
-            confetti();
-            toastOk(res.message || 'Cont creat!', { title: `Bun venit, ${res.user.name}!`, icon: '🎉', timeout: 6000 });
-            navigate(next, { replace: true });
-            onboarding();
-          } else {
-            toast(`Bine ai revenit, ${res.user.name.split(' ')[0]}! 👋`, { type: 'success' });
-            navigate(next, { replace: true });
-          }
+          if (res.mfaRequired) return showMfaStep(res.challenge);
+          finish(res, isRegister);
         } catch (e2) {
           if (e2.code === 'INVALID_REFERRAL') return fail(e2.message, 'referralCode');
           if (e2.code === 'WEAK_PASSWORD') return fail(e2.message, 'password');
@@ -127,6 +153,36 @@ export default function auth({ root, query, alive }) {
         }
       });
     }),
+    on(root, 'submit', 'form[data-mfa]', async (e, mfaForm) => {
+      e.preventDefault();
+      const mfaErr = qs('.form-error', mfaForm);
+      const input = mfaForm.elements.code;
+      const code = input.value.replace(/[\s-]/g, '');
+      const failMfa = (m) => {
+        mfaErr.textContent = m;
+        mfaErr.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        input.select();
+      };
+      if (!/^(\d{6}|[A-Za-z0-9]{10})$/.test(code)) return failMfa('Introdu cele 6 cifre din aplicație sau un cod de recuperare.');
+      await busy(qs('[type=submit]', mfaForm), async () => {
+        try {
+          const res = await post('/auth/mfa/verify', { challenge: mfaForm.dataset.challenge, code }, { auth: false });
+          if (!alive()) return;
+          finish(res, false);
+          if (/recuperare/.test(res.message || '')) toast(res.message, { type: 'info', icon: '🔑', timeout: 8000 });
+        } catch (e2) {
+          if (!alive()) return;
+          if (e2.code === 'MFA_CHALLENGE_EXPIRED') {
+            restoreLogin(e2.message);
+            return;
+          }
+          failMfa(e2.message || 'Codul nu a putut fi verificat.');
+        }
+      });
+    }),
+    on(root, 'click', '[data-mfa-back]', () => restoreLogin()),
   ];
   qs(isRegister ? '#f-name' : '#f-email', root)?.focus();
   return () => offs.forEach((off) => off());
@@ -144,8 +200,25 @@ function passwordField(autocomplete) {
   </div>`;
 }
 
+function mfaForm() {
+  return html`<form class="stack" data-mfa novalidate aria-labelledby="mfa-h">
+    <div class="center">
+      <span class="big-emoji" aria-hidden="true">🔐</span>
+      <h2 id="mfa-h" class="h3">Verificare în doi pași</h2>
+      <p class="muted small">Introdu codul de 6 cifre din aplicația de autentificare. Dacă nu ai telefonul la tine, folosește unul dintre codurile de recuperare.</p>
+    </div>
+    <div class="field">
+      <label for="f-code">Cod de verificare</label>
+      <input class="input input-code" id="f-code" name="code" autocomplete="one-time-code" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="11" required placeholder="123456">
+    </div>
+    <div class="form-error" role="alert" hidden></div>
+    <button class="btn btn-primary btn-lg btn-block" type="submit">Verifică și intră</button>
+    <button class="btn btn-ghost btn-block" type="button" data-mfa-back>Înapoi la email și parolă</button>
+  </form>`;
+}
+
 function loginForm() {
-  return html`<form class="stack" novalidate>
+  return html`<form class="stack" data-auth novalidate>
     <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required></div>
     ${passwordField('current-password')}
     <div class="form-error" role="alert" hidden></div>
@@ -155,7 +228,7 @@ function loginForm() {
 }
 
 function registerForm(ref) {
-  return html`<form class="stack" novalidate>
+  return html`<form class="stack" data-auth novalidate>
     <div class="field"><label for="f-name">Nume afișat</label><input class="input" id="f-name" name="name" autocomplete="nickname" maxlength="40" required placeholder="Ex: Ana Pop"></div>
     <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required></div>
     ${passwordField('new-password')}

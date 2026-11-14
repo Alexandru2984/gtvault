@@ -34,6 +34,18 @@ public class AppProperties {
     /** Secretul pentru alegerea cuvantului zilei; daca lipseste se foloseste JWT_SECRET. */
     private String gamesSecret = "";
 
+    /** Cheie optionala pentru criptarea secretelor 2FA; daca lipseste se deriva din JWT_SECRET. */
+    private String mfaSecret = "";
+
+    /** Administrarea cere o sesiune confirmata cu al doilea factor. */
+    private boolean adminMfaRequired = true;
+
+    public String getMfaSecret() { return mfaSecret; }
+    public void setMfaSecret(String mfaSecret) { this.mfaSecret = mfaSecret == null ? "" : mfaSecret; }
+
+    public boolean isAdminMfaRequired() { return adminMfaRequired; }
+    public void setAdminMfaRequired(boolean adminMfaRequired) { this.adminMfaRequired = adminMfaRequired; }
+
     public String getTimezone() { return timezone; }
     public void setTimezone(String timezone) { this.timezone = timezone; }
 

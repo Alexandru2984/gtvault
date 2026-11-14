@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { promotionLocalTime, promotionInstant } from '../js/promotion-math.js';
@@ -23,6 +24,65 @@ async function paceApi(context) {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     await route.continue();
   });
+}
+
+// ------------------------------------------------------------------ verificare în doi pași (RFC 6238)
+function base32Bytes(text) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  const out = [];
+  for (const ch of text.replace(/[\s=]/g, '').toUpperCase()) {
+    value = (value << 5) | alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(out);
+}
+
+function totpAt(secret, step) {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const hash = createHmac('sha1', base32Bytes(secret)).update(counter).digest();
+  const offset = hash[hash.length - 1] & 0x0f;
+  return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+// Serverul respinge refolosirea unui pas; așteptăm pasul următor când e nevoie.
+const usedSteps = new Map();
+async function freshTotp(secret) {
+  let step = Math.floor(Date.now() / 30_000);
+  const last = usedSteps.get(secret) ?? -1;
+  if (step <= last) {
+    await new Promise((resolve) => setTimeout(resolve, (last + 1) * 30_000 - Date.now() + 250));
+    step = last + 1;
+  }
+  usedSteps.set(secret, step);
+  return totpAt(secret, step);
+}
+
+async function apiCall(path, { body, token } = {}) {
+  const response = await fetch(origin + '/RewardHub/api' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body ?? {}),
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200, `${path}: ${JSON.stringify(data)}`);
+  return data;
+}
+
+/** Administratorul de test își activează 2FA prin API, la fel ca din profil. */
+async function enrollAdminMfa() {
+  const login = await apiCall('/auth/login', { body: { email: 'admin@rewardhub.test', password: 'Parola-Release-123' } });
+  assert.ok(login.token, 'admin starts without 2FA');
+  const setup = await apiCall('/auth/mfa/setup', { token: login.token, body: { password: 'Parola-Release-123' } });
+  const enabled = await apiCall('/auth/mfa/enable', { token: login.token, body: { code: await freshTotp(setup.secret) } });
+  assert.equal(enabled.recoveryCodes.length, 10);
+  return { secret: setup.secret, recoveryCodes: [...enabled.recoveryCodes] };
 }
 
 async function openSettings(page) {
@@ -57,6 +117,8 @@ async function noOverflow(page, label) {
   }
   assert.ok(fits, label);
 }
+
+const adminMfa = await enrollAdminMfa();
 
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
@@ -253,8 +315,15 @@ try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.screenshot({ path: 'test-results/browser/wordle-history-mobile.png', fullPage: true });
       const originalSession = await page.evaluate(() => localStorage.getItem('gt.session'));
-      const adminAuthResponse = await context.request.post(origin + '/RewardHub/api/auth/login', {
+      const adminChallengeResponse = await context.request.post(origin + '/RewardHub/api/auth/login', {
         data: { email: 'admin@rewardhub.test', password: 'Parola-Release-123' },
+      });
+      assert.equal(adminChallengeResponse.status(), 200);
+      const adminChallenge = await adminChallengeResponse.json();
+      assert.equal(adminChallenge.mfaRequired, true);
+      assert.equal(adminChallenge.token, undefined, 'password alone does not open an admin session');
+      const adminAuthResponse = await context.request.post(origin + '/RewardHub/api/auth/mfa/verify', {
+        data: { challenge: adminChallenge.challenge, code: adminMfa.recoveryCodes.shift() },
       });
       assert.equal(adminAuthResponse.status(), 200);
       const adminAuth = await adminAuthResponse.json();
@@ -643,6 +712,13 @@ try {
   await admin.getByLabel('Email').fill('admin@rewardhub.test');
   await admin.getByLabel('Parolă', { exact: true }).fill('Parola-Release-123');
   await admin.getByRole('button', { name: 'Intră în cont', exact: true }).click();
+  await admin.getByRole('heading', { name: 'Verificare în doi pași' }).waitFor();
+  await noOverflow(admin, 'admin MFA login step');
+  await admin.getByLabel('Cod de verificare').fill('000000');
+  await admin.getByRole('button', { name: 'Verifică și intră', exact: true }).click();
+  await admin.locator('[data-mfa] .form-error').getByText('Codul nu este valid').waitFor();
+  await admin.getByLabel('Cod de verificare').fill(await freshTotp(adminMfa.secret));
+  await admin.getByRole('button', { name: 'Verifică și intră', exact: true }).click();
   await admin.waitForURL(origin + '/');
   await admin.goto(origin + '/admin');
   await admin.locator('.admin-main h1').waitFor();
@@ -956,8 +1032,51 @@ try {
   assert.equal((await context.request.get(origin + '/RewardHub/api/user/me', {
     headers: { Authorization: `Bearer ${rotatedToken}` },
   })).status(), 401);
+  const mfaContext = await browser.newContext({ viewport: { width: 320, height: 760 }, reducedMotion: 'reduce' });
+  await paceApi(mfaContext);
+  const mfaPage = await mfaContext.newPage();
+  observe(mfaPage);
+  // Contul principal este deja deconectat; înscrierile noi ar depăși limita per IP a aplicației.
+  const mfaEmail = email;
+  const mfaRegistration = await apiCall('/auth/login', { body: { email: mfaEmail, password: 'Parola-Release-123' } });
+  await mfaPage.goto(origin + '/offline.html');
+  await mfaPage.evaluate((auth) => localStorage.setItem('gt.session', JSON.stringify({
+    token: auth.token, expiresAt: Date.parse(auth.expiresAt), user: auth.user,
+  })), mfaRegistration);
+  await mfaPage.goto(origin + '/profil?tab=setari');
+  const mfaPanel = mfaPage.locator('[data-mfa-panel]');
+  await mfaPanel.getByLabel('Confirmă parola').fill('Parola-Release-123');
+  await mfaPanel.getByRole('button', { name: 'Pornește configurarea' }).click();
+  const userSecret = (await mfaPanel.locator('.secret-key').textContent()).replace(/\s/g, '');
+  assert.match(userSecret, /^[A-Z2-7]{32}$/);
+  assert.match(await mfaPanel.getByRole('link', { name: /Adaugă în aplicația/ }).getAttribute('href'), /^otpauth:\/\/totp\/RewardHub:/);
+  await noOverflow(mfaPage, 'MFA setup at 320');
+  await mfaPanel.getByLabel('Codul din aplicație').fill(await freshTotp(userSecret));
+  await mfaPanel.getByRole('button', { name: 'Activează', exact: true }).click();
+  const codesDialog = mfaPage.getByRole('dialog');
+  await codesDialog.getByRole('heading', { name: 'Codurile tale de recuperare' }).waitFor();
+  const userCodes = await codesDialog.locator('.recovery-codes code').allTextContents();
+  assert.equal(userCodes.length, 10);
+  assert.ok(await codesDialog.getByRole('button', { name: 'Gata' }).isDisabled(), 'codes must be acknowledged');
+  assert.ok(await codesDialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await codesDialog.getByRole('checkbox').check();
+  await codesDialog.getByRole('button', { name: 'Gata' }).click();
+  await mfaPanel.getByText('Activă', { exact: true }).waitFor();
+  await mfaPanel.getByText('10 coduri de recuperare disponibile', { exact: false }).waitFor();
+  await mfaPage.evaluate(() => localStorage.removeItem('gt.session'));
+  await mfaPage.goto(origin + '/autentificare');
+  await mfaPage.getByLabel('Email').fill(mfaEmail);
+  await mfaPage.getByLabel('Parolă', { exact: true }).fill('Parola-Release-123');
+  await mfaPage.getByRole('button', { name: 'Intră în cont', exact: true }).click();
+  await mfaPage.getByLabel('Cod de verificare').fill(userCodes[0].toLowerCase());
+  await mfaPage.getByRole('button', { name: 'Verifică și intră', exact: true }).click();
+  await mfaPage.waitForURL(origin + '/');
+  await mfaPage.goto(origin + '/profil?tab=setari');
+  await mfaPanel.getByText('9 coduri de recuperare disponibile', { exact: false }).waitFor();
+  await mfaContext.close();
+
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, admin catalog/offers/promo codes and offline recovery.');
+  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, admin catalog/offers/promo codes and offline recovery.');
 } catch (error) {
   if (errors.length) console.error('Browser HTTP or script errors', errors);
   throw error;

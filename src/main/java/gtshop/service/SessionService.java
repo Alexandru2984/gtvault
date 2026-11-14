@@ -28,11 +28,20 @@ public class SessionService {
     }
 
     public record SessionView(String id, String device, Instant createdAt, Instant lastSeenAt,
-                              Instant expiresAt, boolean current) {}
+                              Instant expiresAt, boolean current, boolean mfa) {}
+
+    /** Starea unei sesiuni valide: daca a fost confirmata cu al doilea factor. */
+    public record SessionState(boolean mfaVerified) {}
 
     /** Apelantul deține blocarea utilizatorului, inclusiv la autentificări simultane. */
     @Transactional(propagation = Propagation.MANDATORY)
     public JwtTokenProvider.IssuedToken issue(UserProfile user, String userAgent) {
+        return issue(user, userAgent, false);
+    }
+
+    /** {@code mfa} marcheaza sesiunea ca fiind confirmata cu al doilea factor (sau mostenita dintr-una confirmata). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JwtTokenProvider.IssuedToken issue(UserProfile user, String userAgent, boolean mfa) {
         jdbc.update("DELETE FROM user_sessions WHERE user_id = ? AND (expires_at <= ? OR token_version <> ?)",
                 user.getId(), Timestamp.from(Instant.now()), user.getTokenVersion());
         // Păstrăm cele mai noi nouă sesiuni înainte de a crea sesiunea nouă.
@@ -42,26 +51,42 @@ public class SessionService {
                 """, user.getId(), user.getId(), MAX_SESSIONS - 1);
         var issued = tokens.generateToken(user.getId(), user.getTokenVersion());
         jdbc.update("""
-                INSERT INTO user_sessions (id, user_id, token_version, device, created_at, last_seen_at, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO user_sessions (id, user_id, token_version, device, created_at, last_seen_at, expires_at, mfa_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, issued.id(), user.getId(), user.getTokenVersion(), device(userAgent),
-                Timestamp.from(issued.issuedAt()), Timestamp.from(issued.issuedAt()), Timestamp.from(issued.expiresAt()));
+                Timestamp.from(issued.issuedAt()), Timestamp.from(issued.issuedAt()), Timestamp.from(issued.expiresAt()),
+                mfa ? Timestamp.from(issued.issuedAt()) : null);
         return issued;
     }
 
     @Transactional
-    public boolean accepts(JwtTokenProvider.TokenClaims claims) {
+    public java.util.Optional<SessionState> accepts(JwtTokenProvider.TokenClaims claims) {
         Instant now = Instant.now();
-        boolean valid = Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM user_sessions
-                WHERE id = ? AND user_id = ? AND token_version = ? AND expires_at > ?)
-                """, Boolean.class, claims.sessionId(), claims.userId(), claims.tokenVersion(), Timestamp.from(now)));
-        if (valid) {
+        List<SessionState> found = jdbc.query("""
+                SELECT mfa_at IS NOT NULL AS mfa FROM user_sessions
+                WHERE id = ? AND user_id = ? AND token_version = ? AND expires_at > ?
+                """, (rs, i) -> new SessionState(rs.getBoolean("mfa")),
+                claims.sessionId(), claims.userId(), claims.tokenVersion(), Timestamp.from(now));
+        if (!found.isEmpty()) {
             // Actualizare condiționată la cel mult cinci minute, fără rescriere la fiecare citire API.
             jdbc.update("UPDATE user_sessions SET last_seen_at = ? WHERE id = ? AND last_seen_at < ?",
                     Timestamp.from(now), claims.sessionId(), Timestamp.from(now.minus(Duration.ofMinutes(5))));
         }
-        return valid;
+        return found.stream().findFirst();
+    }
+
+    /** Sesiunea curenta a dovedit al doilea factor; celelalte sesiuni ale contului sunt inchise. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void promoteToMfa(String userId, String sessionId) {
+        jdbc.update("UPDATE user_sessions SET mfa_at = ? WHERE id = ? AND user_id = ?",
+                Timestamp.from(Instant.now()), sessionId, userId);
+        jdbc.update("DELETE FROM user_sessions WHERE user_id = ? AND id <> ?", userId, sessionId);
+    }
+
+    /** Dupa dezactivarea 2FA nicio sesiune nu mai este considerata confirmata cu al doilea factor. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void clearMfa(String userId) {
+        jdbc.update("UPDATE user_sessions SET mfa_at = NULL WHERE user_id = ?", userId);
     }
 
     @Transactional(readOnly = true)
@@ -72,7 +97,8 @@ public class SessionService {
                 ORDER BY s.created_at DESC, s.id DESC
                 """, (rs, row) -> new SessionView(rs.getString("id"), rs.getString("device"),
                 rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("last_seen_at").toInstant(),
-                rs.getTimestamp("expires_at").toInstant(), rs.getString("id").equals(currentId)),
+                rs.getTimestamp("expires_at").toInstant(), rs.getString("id").equals(currentId),
+                rs.getTimestamp("mfa_at") != null),
                 userId, Timestamp.from(Instant.now()));
     }
 

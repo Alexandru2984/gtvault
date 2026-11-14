@@ -35,7 +35,7 @@ class AdminPromotionsIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void administrator() throws Exception {
         admin = register();
-        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin.id());
+        promoteToAdmin(admin);
     }
 
     @AfterEach
@@ -131,7 +131,7 @@ class AdminPromotionsIntegrationTest extends AbstractIntegrationTest {
     @Test
     void simultaneousCreationByDifferentAdminsReturnsConflictInsteadOfServerError() throws Exception {
         TestUser other = register();
-        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", other.id());
+        promoteToAdmin(other);
         String code = "RACE" + UUID.randomUUID().toString().substring(0, 8);
         var calls = new ArrayList<Callable<Integer>>();
         for (int i = 0; i < 8; i++) {
