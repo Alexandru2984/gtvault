@@ -76,7 +76,7 @@ Serviciul de email și regulile pentru acordarea premiilor vor fi alese înainte
 | Trasee de învățare | Colecții de quiz-uri pe Java, frontend, Python și DevOps |
 | Explicații după quiz | Caiet privat implementat local, nepublicat: întrebări și alegeri salvate, filtre pe categorie și greșeli, statistici și recapitulare interactivă fără AP. Resursele autorilor rămân de adăugat |
 | Istoric Wordle | Implementat local, nepublicat. Paginare, filtre, replay pentru rundele încheiate și distribuire cu scor și grilă fără litere |
-| Provocări de breaslă | Țintă comună și contribuții personale verificabile |
+| Provocări de breaslă | Implementate local, nepublicate. Un obiectiv săptămânal rotit (XP, quiz-uri, Wordle, zile de prezență, misiuni), cu țintă după membrii activi. Contribuția rămâne la breasla din momentul câștigului. Membrii cu contribuție minimă primesc 150 AP dacă breasla atinge ținta, cel mult un premiu pe săptămână |
 | Preferințe de notificare | Implementată selectarea a cinci categorii de alerte în aplicație. Agregarea periodică rămâne de evaluat |
 | Colecții de premii | Liste tematice și recomandări explicate prin preferințe explicite |
 | Alerte de obiectiv | Notificări când premiul țintă revine în stoc sau intră în ofertă |

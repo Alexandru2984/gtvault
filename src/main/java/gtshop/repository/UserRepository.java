@@ -45,7 +45,7 @@ public interface UserRepository extends JpaRepository<UserProfile, String> {
     @Query("select u.guildId, count(u), coalesce(sum(u.totalPointsEarned), 0) from UserProfile u where u.banned = false group by u.guildId")
     List<Object[]> guildTotals();
 
-    @Query("select u from UserProfile u where u.banned = false and u.guildId = :guildId order by u.totalPointsEarned desc, u.createdAt asc")
+    @Query("select u from UserProfile u where u.banned = false and coalesce(u.guildId, 'JAVA_KNIGHTS') = :guildId order by u.totalPointsEarned desc, u.createdAt asc")
     List<UserProfile> findTopInGuild(@Param("guildId") String guildId, Pageable pageable);
 
     /** Streak „viu”: ultima revendicare este ieri/azi sau zilele ratate sunt acoperite de freeze-uri. */

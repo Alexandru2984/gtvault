@@ -260,9 +260,11 @@ try {
   let alternateSession;
   for (const [route, heading] of [
     ['/ajutor', 'Întrebări frecvente'], ['/confidentialitate', 'Confidențialitate'], ['/termeni', 'Reguli de utilizare'],
-    ['/wordle', /Tech Wordle/], ['/clasament', 'Clasament'], ['/activitati', 'Activități'], ['/comunitate', 'Comunitate'],
+    ['/wordle', /Tech Wordle/], ['/clasament', 'Clasament'], ['/bresle', 'Bresle'], ['/activitati', 'Activități'], ['/comunitate', 'Comunitate'],
   ]) {
     assert.equal((await context.request.get(origin + route)).status(), 200);
+    const challengeResponse = route === '/bresle'
+      ? page.waitForResponse((r) => r.url().endsWith('/guilds/challenges') && r.request().method() === 'GET') : null;
     await page.locator(`a[href="${route}"]:visible`).first().click();
     await page.getByRole('heading', { name: heading, level: 1 }).waitFor();
     await noOverflow(page, route);
@@ -286,6 +288,27 @@ try {
       await page.screenshot({ path: 'test-results/browser/seasons-mobile.png', fullPage: true });
       await page.getByRole('tab', { name: 'Săptămâna asta' }).click();
       await page.getByRole('tab', { name: 'Săptămâna asta', selected: true }).waitFor();
+    }
+    if (route === '/bresle') {
+      const response = await challengeResponse;
+      assert.equal(response.status(), 200);
+      const weekly = await response.json();
+      const section = page.locator('.guild-challenge');
+      await section.getByText('Provocarea săptămânii').waitFor();
+      assert.equal(await section.locator('.gc-row').count(), weekly.guilds.length);
+      assert.ok(weekly.mine, 'signed-in member sees their weekly contribution');
+      const mineRow = section.locator('.gc-row.is-mine');
+      assert.equal(await mineRow.count(), 1);
+      const myGuild = weekly.guilds.find((g) => g.id === weekly.mine.guildId);
+      assert.equal(await mineRow.getByRole('progressbar').getAttribute('aria-valuenow'), String(myGuild.percent));
+      await section.locator('[data-gc-mine]').waitFor();
+      assert.equal((await section.getByRole('heading', { level: 2 }).textContent()).trim(), myGuild.goal);
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await noOverflow(page, `guild challenge at ${width}`);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await section.screenshot({ path: 'test-results/browser/guild-challenge-mobile.png' });
     }
     if (route === '/comunitate') {
       await page.getByRole('tab', { name: 'Top', selected: true }).waitFor();
@@ -1153,7 +1176,7 @@ try {
   await mfaContext.close();
 
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, leaderboard seasons, product Q&A/moderation, admin catalog/offers/promo codes and offline recovery.');
+  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, leaderboard seasons, weekly guild challenges, product Q&A/moderation, admin catalog/offers/promo codes and offline recovery.');
 } catch (error) {
   if (errors.length) console.error('Browser HTTP or script errors', errors);
   throw error;

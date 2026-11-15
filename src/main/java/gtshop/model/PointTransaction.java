@@ -37,6 +37,10 @@ public class PointTransaction {
     @Column(length = 255)
     private String description;
 
+    /** Breasla membrului in momentul miscarii; contributiile raman la breasla pentru care au fost castigate. */
+    @Column(name = "guild_id", length = 32)
+    private String guildId;
+
     public PointTransaction() {
     }
 
@@ -64,4 +68,6 @@ public class PointTransaction {
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getGuildId() { return guildId; }
+    public void setGuildId(String guildId) { this.guildId = guildId; }
 }

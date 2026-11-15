@@ -78,8 +78,7 @@ public class GuildService {
             m.put("totalXp", t[1]);
             m.put("weeklyXp", weekly.getOrDefault(g.id(), 0L));
             m.put("topMembers", userRepository.findTopInGuild(g.id(), PageRequest.of(0, 3)).stream()
-                    .map(u -> Map.of("id", u.getId(), "name", u.getName(), "avatar", AvatarCatalog.safe(u.getAvatar()),
-                            "xp", u.getTotalPointsEarned()))
+                    .map(GuildService::topMember)
                     .toList());
             list.add(m);
         }
@@ -93,6 +92,16 @@ public class GuildService {
         res.put("weekStartedAt", time.startOfWeek());
         res.put("weekEndsAt", time.startOfNextWeek());
         return res;
+    }
+
+    /** Profilurile private apar fara id, ca pagina publica sa nu duca spre ele. */
+    private static Map<String, Object> topMember(UserProfile u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", u.isPublicProfile() ? u.getId() : null);
+        m.put("name", u.getName());
+        m.put("avatar", AvatarCatalog.safe(u.getAvatar()));
+        m.put("xp", u.getTotalPointsEarned());
+        return m;
     }
 
     @Transactional(readOnly = true)

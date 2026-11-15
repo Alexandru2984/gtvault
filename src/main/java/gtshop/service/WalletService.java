@@ -102,6 +102,7 @@ public class WalletService {
         }
         PointTransaction tx = new PointTransaction(Ids.prefixed("tx-"), user, type.name(), signedAmount,
                 user.getActivityPoints(), time.now(), desc);
+        tx.setGuildId(user.getGuildId() == null ? GuildService.DEFAULT_GUILD : user.getGuildId());
         return transactionRepository.save(tx);
     }
 }

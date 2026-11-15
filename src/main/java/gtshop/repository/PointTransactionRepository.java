@@ -51,8 +51,8 @@ public interface PointTransactionRepository extends JpaRepository<PointTransacti
     long earnedSince(@Param("userId") String userId, @Param("since") Instant since, @Param("types") Collection<String> types);
 
     @Query("""
-            select t.user.guildId, sum(t.amount) from PointTransaction t
+            select t.guildId, sum(t.amount) from PointTransaction t
             where t.createdAt >= :since and t.amount > 0 and t.type in :types and t.user.banned = false
-            group by t.user.guildId""")
+            group by t.guildId""")
     List<Object[]> guildEarningsSince(@Param("since") Instant since, @Param("types") Collection<String> types);
 }

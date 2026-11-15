@@ -897,12 +897,26 @@ a.lb-row:hover { background: var(--surface-2); text-decoration: none; }
 .guild-icon { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 1.8rem; background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
 .guild-card.is-mine { border-color: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent); }
 .guild-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.guild-challenge { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
+.gc-mine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border-radius: var(--radius); background: var(--brand-soft); }
+.gc-mine > div { display: grid; }
+.gc-list { display: grid; gap: 14px; }
+@media (min-width: 720px) { .gc-list { grid-template-columns: 1fr 1fr; gap: 16px 24px; } }
+.gc-row { --c: var(--brand); display: grid; gap: 6px; padding: 6px 0 6px 10px; border-left: 3px solid var(--c); min-width: 0; }
+.gc-row.is-mine { background: color-mix(in srgb, var(--c) 9%, transparent); border-radius: 0 10px 10px 0; padding-right: 10px; }
+.gc-row .row-between { gap: 8px; flex-wrap: wrap; }
+.gc-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gc-top li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gc-top li.is-me { font-weight: 700; }
+.gc-top a, .gc-top span { overflow-wrap: anywhere; }
+.gc-last { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .guild-stats div { padding: 8px; border-radius: 10px; background: var(--surface-2); text-align: center; }
 .guild-stats strong { display: block; font-size: 1.05rem; }
 .guild-stats span { font-size: 0.72rem; color: var(--muted); font-weight: 700; }
 .avatars { display: flex; }
-.avatars .avatar { width: 30px; height: 30px; border: 2px solid var(--surface); margin-left: -8px; }
-.avatars .avatar:first-child { margin-left: 0; }
+.avatars > * { display: flex; margin-left: -8px; }
+.avatars > :first-child { margin-left: 0; }
+.avatars .avatar { width: 30px; height: 30px; border: 2px solid var(--surface); }
 
 /* ------------------------------------------------------------------ comunitate */
 .feed { list-style: none; display: grid; }

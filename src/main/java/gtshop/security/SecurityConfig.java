@@ -71,7 +71,7 @@ public class SecurityConfig {
                         "/api/gamification/quiz",
                         "/api/games/wordle",
                         "/api/gamification/config",
-                        "/api/guilds",
+                        "/api/guilds", "/api/guilds/challenges",
                         "/api/community/**",
                         "/api/users/*",
                         "/api/proposals", "/api/proposals/categories",

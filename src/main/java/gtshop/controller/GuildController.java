@@ -2,6 +2,7 @@ package gtshop.controller;
 
 import gtshop.security.CurrentUser;
 import gtshop.security.RateLimit;
+import gtshop.service.GuildChallengeService;
 import gtshop.service.GuildService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,10 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Guilds", description = "Ghilde și războiul săptămânal al ghildelor")
 public class GuildController {
     private final GuildService guilds;
+    private final GuildChallengeService challenges;
     private final CurrentUser currentUser;
 
-    public GuildController(GuildService guilds, CurrentUser currentUser) {
+    public GuildController(GuildService guilds, GuildChallengeService challenges, CurrentUser currentUser) {
         this.guilds = guilds;
+        this.challenges = challenges;
         this.currentUser = currentUser;
     }
 
@@ -30,6 +33,12 @@ public class GuildController {
     @Operation(summary = "Clasamentul ghildelor pentru săptămâna curentă")
     public Map<String, Object> overview() {
         return guilds.overview();
+    }
+
+    @GetMapping("/challenges")
+    @Operation(summary = "Provocarea săptămânii: obiectivul fiecărei bresle, progresul și contribuția proprie")
+    public Map<String, Object> challenges() {
+        return challenges.overview(currentUser.optionalId());
     }
 
     @GetMapping("/me")

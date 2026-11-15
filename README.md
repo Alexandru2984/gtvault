@@ -32,7 +32,8 @@ Documente înrudite:
 - Misiuni, cufere, roata norocului, insigne și niveluri.
 - Clasamente săptămânale, lunare, generale și după streak.
 - Sezoane lunare: top 10 după XP primește 500/300/200/100 AP, cu arhivă publică și podiumuri pe profil.
-- Bresle, profiluri publice, propuneri de premii cu voturi, invitații și cadouri AP între membri.
+- Bresle cu provocare săptămânală comună: ținta crește cu numărul de membri activi, iar contribuitorii primesc 150 AP când breasla o atinge.
+- Profiluri publice, propuneri de premii cu voturi, invitații și cadouri AP între membri.
 - Notificări în aplicație, cu cinci categorii configurabile.
 
 **Cont și securitate**
@@ -56,7 +57,7 @@ Documente înrudite:
 | Componentă | Detalii |
 | --- | --- |
 | Backend | Java 21 (verificat și pe 25), Spring Boot 3.5, Spring Security cu JWT și sesiuni revocabile, JdbcTemplate și JPA |
-| Bază de date | PostgreSQL 18, migrări Flyway `V1`–`V14`, Hibernate în modul `validate` |
+| Bază de date | PostgreSQL 18, migrări Flyway `V1`–`V15`, Hibernate în modul `validate` |
 | Frontend | Module ES fără framework și fără CDN, în `frontend/`. Build static în `target/frontend/` cu HTML pentru catalog, produse, FAQ, sitemap și robots |
 | Securitate web | CSP strict cu nonce și headere de securitate servite de nginx; API sub `/RewardHub/api` |
 | Producție | nginx + Cloudflare Tunnel, serviciu systemd izolat, release-uri versionate cu backup restaurabil |

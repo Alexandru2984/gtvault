@@ -33,7 +33,7 @@ public class PrivacyService {
     private static final Map<String, String> TABLES = new LinkedHashMap<>();
 
     static {
-        TABLES.put("point_transactions", "SELECT id, type, amount, balance_after, description, created_at FROM point_transactions WHERE user_id = ? ORDER BY created_at");
+        TABLES.put("point_transactions", "SELECT id, type, amount, balance_after, description, guild_id, created_at FROM point_transactions WHERE user_id = ? ORDER BY created_at");
         TABLES.put("orders", "SELECT * FROM orders WHERE user_id = ? ORDER BY created_at");
         TABLES.put("order_items", "SELECT id, order_id, reward_id, reward_name, quantity, unit_price, points_spent, status, voucher_code, purchase_date, redeemed_at FROM purchase_records WHERE user_id = ? ORDER BY purchase_date");
         TABLES.put("cart_items", "SELECT reward_id, quantity, added_at FROM cart_items WHERE user_id = ?");
@@ -49,6 +49,7 @@ public class PrivacyService {
         TABLES.put("product_answers", "SELECT id, question_id, body, official, helpful_count, created_at, hidden FROM product_answers WHERE user_id = ? ORDER BY created_at");
         TABLES.put("product_answer_votes", "SELECT answer_id, created_at FROM product_answer_votes WHERE user_id = ?");
         TABLES.put("product_qa_reports", "SELECT question_id, answer_id, reason, created_at FROM product_qa_reports WHERE user_id = ?");
+        TABLES.put("guild_challenge_rewards", "SELECT week_start, guild_id, contribution, prize FROM guild_challenge_rewards WHERE user_id = ? ORDER BY week_start");
         TABLES.put("season_results", "SELECT season_id, rank, xp, prize FROM season_results WHERE user_id = ? ORDER BY season_id");
         TABLES.put("badges", "SELECT badge_code, badge_title, unlocked_at FROM user_badges WHERE user_id = ? ORDER BY unlocked_at");
         TABLES.put("quests", "SELECT quest_key, quest_type, title, reward_points, current_progress, target_progress, completed, claimed, quest_date FROM user_quests WHERE user_id = ? ORDER BY quest_date");
