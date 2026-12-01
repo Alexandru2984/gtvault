@@ -274,7 +274,13 @@ class SocialFeaturesIntegrationTest extends AbstractIntegrationTest {
         TestUser u = register();
         TestUser viewer = register();
         grant(u, "rew-mentorat", "FULFILLED");
-        review(u, "rew-mentorat", 5, "Sesiune foarte utilă cu mentorul meu.").andExpect(status().isCreated());
+        String privateReviewId = readJson(review(u, "rew-mentorat", 5, "Sesiune foarte utilă cu mentorul meu.")
+                .andExpect(status().isCreated()).andReturn()).at("/review/id").asText();
+        // Un alt autor cu acelasi nume trebuie sa-si pastreze linkul catre profilul public.
+        TestUser publicAuthor = register();
+        grant(publicAuthor, "rew-mentorat", "FULFILLED");
+        String publicReviewId = readJson(review(publicAuthor, "rew-mentorat", 4, "Sfaturi utile pentru proiectul meu.")
+                .andExpect(status().isCreated()).andReturn()).at("/review/id").asText();
         mvc.perform(postJson("/api/user/me", u, Map.of("bio", "  Pasionat de\n\nbackend și Spring  "))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.bio").value("Pasionat de backend și Spring"));
         mvc.perform(postJson("/api/user/me", u, Map.of("bio", "x".repeat(161)))).andExpect(status().isBadRequest());
@@ -300,12 +306,14 @@ class SocialFeaturesIntegrationTest extends AbstractIntegrationTest {
         assertThat(self.path("isMe").asBoolean()).isTrue();
         assertThat(self.has("badges")).isTrue();
         // In recenzii, autorul privat nu mai are link catre profil
-        JsonNode reviews = readJson(mvc.perform(getAs("/api/rewards/rew-mentorat/reviews", viewer)).andReturn());
-        for (JsonNode r : reviews.path("reviews")) {
-            if (r.path("author").path("name").asText().equals("Tester Activ") && !r.path("mine").asBoolean()) {
-                assertThat(r.at("/author/id").isNull()).isTrue();
-            }
-        }
+        JsonNode reviews = readJson(mvc.perform(getAs("/api/rewards/rew-mentorat/reviews", viewer))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(reviews.path("reviews"))
+                .filteredOn(r -> r.path("id").asText().equals(privateReviewId))
+                .singleElement().satisfies(r -> assertThat(r.at("/author/id").isNull()).isTrue());
+        assertThat(reviews.path("reviews"))
+                .filteredOn(r -> r.path("id").asText().equals(publicReviewId))
+                .singleElement().satisfies(r -> assertThat(r.at("/author/id").asText()).isEqualTo(publicAuthor.id()));
 
         mvc.perform(getAs("/api/users/nu-exista", null)).andExpect(status().isNotFound());
         jdbc.update("update users set banned = true where id = ?", viewer.id());
