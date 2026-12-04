@@ -2,6 +2,15 @@
 
 Versiunea publicată folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
 
+
+## Publicarea din 4 decembrie 2026
+
+Versiunea activă este `f18d611`, cu V1–V15 aplicate. A înlocuit `c866738` în același director de release, după CI verde pe Java 21 și 25. Frontendul a fost reconstruit cu catalogul public real. Repetiția migrării și revenirea la V9 au folosit schema live și date sintetice. Backupul complet a fost restaurat fără rețea și comparat înainte de migrarea live; după pornire, coloanele vechi din toate cele 25 de tabele au rămas identice. Au fost păstrate 3 conturi, 16 comenzi, 16 achiziții și 12 premii.
+
+Directorul existent de backup păstrează un singur set pentru revenirea acestei actualizări: `gtshop-predeploy.dump`, `backend.previous.jar`, `frontend.previous.tar.gz`, `REVISION.previous` și `config.previous.tar.gz`. Arhiva de configurație include fișierul privat, unitatea/drop-in-ul systemd și fișierele nginx ale proiectului. `deployment.json` și `verification.json` consemnează revizia, amprentele și verificările. Fișierele sunt restrânse la root. `MFA_SECRET` separat a fost generat în configurația privată înainte de prima activare 2FA.
+
+Verificările publice Chromium au trecut fără scrieri API, iar health și SHA-256 sunt valide. Înainte de mentenanță, verifică mai întâi că sonda publică primește 200; Cloudflare poate respinge user-agentul implicit Python. Sonda folosită la această publicare a declarat `Mozilla/5.0 (compatible; RewardHubDeployment/1.0)`. După reload, confirmă trei răspunsuri 503 consecutive pe catalog înainte de oprirea aplicației. Nu dezactiva protecțiile Cloudflare pentru a valida publicarea.
+
 ## Verificare izolată
 
 Sunt necesare Java 21 sau 25, Maven, Docker, Node 24, nginx, Python 3, curl și OpenSSL.
@@ -75,7 +84,7 @@ După reluarea scrierilor, restaurarea unui dump vechi poate pierde comenzi sau 
 
 Înregistrarea creează un cont USER. După verificarea identității persoanei și a contului exact, operatorul poate acorda rolul printr-o sesiune administrativă PostgreSQL. În aceeași intervenție se incrementează `token_version` și se consemnează motivul și identificatorul contului. Revocarea folosește aceeași procedură. Emailul declarat la înscriere nu acordă privilegii.
 
-## Verificare în doi pași — V12, locală
+## Verificare în doi pași — V12
 
 V12 adaugă `user_mfa`, `user_mfa_recovery_codes` și coloana `user_sessions.mfa_at`. Migrarea este aditivă și nu modifică datele existente.
 
@@ -99,31 +108,31 @@ Obiectivul de economisire folosește tabelul adăugat de V9, cu maximum un premi
 
 La actualizare, reload-ul nginx este asincron. Confirmă răspunsul de mentenanță în mai multe cereri consecutive înainte de oprirea backendului și crearea dumpului consistent.
 
-## Wordle — modificări locale pentru V10
+## Wordle — V10
 
-V10 adaugă cuvintele zilnice salvate și o referință opțională pe rundele personale. Coloanele existente ale rundelor sunt păstrate. O victorie veche se poate reconstrui din ultima încercare; o înfrângere fără soluție salvată păstrează scorul, fără a inventa marcajele. Publicarea acestei migrări este încă în așteptare. La verificarea conservării datelor, compară coloanele existente ale `wordle_games` separat de noua coloană `puzzle_date`.
+V10 adaugă cuvintele zilnice salvate și o referință opțională pe rundele personale. Coloanele existente ale rundelor sunt păstrate. O victorie veche se poate reconstrui din ultima încercare; o înfrângere fără soluție salvată păstrează scorul, fără a inventa marcajele. Migrarea este publicată la 4 decembrie 2026. La verificarea conservării datelor, compară coloanele existente ale `wordle_games` separat de noua coloană `puzzle_date`.
 
 Istoricul personal este disponibil prin `GET /api/games/wordle/history` și `GET /api/games/wordle/history/{date}`. Ambele cer autentificare, se limitează la rundele proprii încheiate și exclud datele viitoare. Listele au maximum 30 de intrări; accesul la istoric și replay împarte o limită de 60 de cereri pe minut per cont. Replay-ul nu acordă din nou AP sau progres în misiuni. Exportul personal include data ultimei actualizări și referința rundei, fără soluția unui joc neterminat.
 
-## Quiz — modificări locale pentru V11
+## Quiz — V11
 
 V11 adaugă `quiz_attempts`, fără modificarea tabelelor existente. Nu reconstruiește răspunsuri istorice. La trimiterea validă, întrebarea, variantele amestecate, alegerea, răspunsul corect, explicația și recompensa de quiz se salvează în aceeași tranzacție cu progresul și creditarea. Cheia cont/zi și blocarea contului previn rezultatele și recompensele duplicate. Reîncărcarea quiz-ului rezolvat folosește această copie, inclusiv după schimbarea băncii de conținut.
 
 `GET /api/gamification/quiz/history` acceptă `page`, `size` (maximum 20), `result=ALL|CORRECT|WRONG` și `category`. Sumarul rămâne pentru întregul caiet. `GET /api/gamification/quiz/history/{date}` returnează explicația unei întrebări rezolvate de contul autentificat. Ambele exclud datele viitoare și împart 60 de cereri/minut per cont. Recapitularea interactivă este locală în browser, fără API de acordare a AP. Exportul personal include copia salvată, iar ștergerea contului o elimină prin cascadă.
 
-Formularul trimite `questionVersion`, o amprentă a conținutului vizibil care detectează schimbarea variantelor, inclusiv când identificatorul întrebării rămâne același. Amprenta nu conține răspunsul sau explicația ascunsă și nu este un control de autorizare. Câmpul rămâne opțional pentru compatibilitatea cu clienții anteriori. Această etapă este locală și nu a fost publicată.
+Formularul trimite `questionVersion`, o amprentă a conținutului vizibil care detectează schimbarea variantelor, inclusiv când identificatorul întrebării rămâne același. Amprenta nu conține răspunsul sau explicația ascunsă și nu este un control de autorizare. Câmpul rămâne opțional pentru compatibilitatea cu clienții anteriori. Funcția este publicată la 4 decembrie 2026.
 
-## Istoricul comenzilor — modificări locale
+## Istoricul comenzilor
 
 `GET /api/orders` returnează rezumate private, fără adresa de livrare, coduri de voucher, note, cod promo sau alte câmpuri interne. Acestea rămân disponibile în detaliul autorizat `GET /api/orders/{id}`. Lista păstrează ID-ul, statusul, data, totalul, tipul de livrare și produsele istorice. Disponibilitatea produsului în catalog controlează afișarea legăturii; produsele retrase păstrează numele din comandă.
 
 Parametrii sunt `q` (maximum 80 de caractere, ID sau numele istoric al produsului), `status=ALL|PLACED|PROCESSING|SHIPPED|DELIVERED|FULFILLED|CANCELLED`, `delivery=ALL|PHYSICAL|DIGITAL`, `from`, `to` (AAAA-LL-ZZ), `sort=NEWEST|OLDEST`, `page` și `size` (maximum 50). Comenzile mixte intră la `PHYSICAL`. Perioada include ambele zile în fusul orar configurat al aplicației, implicit Europe/Bucharest, inclusiv schimbările de oră. Căutarea tratează `%`, `_` și `!` literal. Paginile peste ultima pagină sunt aduse la ultima pagină validă, fără conversii de offset la `int`.
 
-Citirea este limitată la 60 de cereri/minut per cont. Produsele sunt încărcate într-un singur lot pentru comenzile paginii. Modificarea nu adaugă tabele sau migrări și nu schimbă operațiile de plată, livrare sau anulare. Frontendul și backendul se livrează coordonat. Etapa este locală, încă nepublicată.
+Citirea este limitată la 60 de cereri/minut per cont. Produsele sunt încărcate într-un singur lot pentru comenzile paginii. Modificarea nu adaugă tabele sau migrări și nu schimbă operațiile de plată, livrare sau anulare. Frontendul și backendul se livrează coordonat. Funcția este publicată la 4 decembrie 2026.
 
 Pagina de detalii leagă citirea, copierea și anularea de sesiunea și navigarea care au deschis comanda. Confirmarea se închide la părăsirea paginii sau schimbarea contului. O cerere de anulare deja procesată pe server rămâne efectuată, dar răspunsul ei întârziat nu poate afișa datele vechii comenzi în pagina altui cont. La revenire, comanda este recitită de pe server.
 
-## Repetarea comenzilor — modificări locale
+## Repetarea comenzilor
 
 `GET /api/cart/repeat-order/{id}` previzualizează adăugarea cantităților unei comenzi proprii la coșul actual. Se pot folosi inclusiv comenzi anulate. Produsele deja alese sunt păstrate, iar liniile istorice ale aceluiași produs sunt cumulate. Prețurile, ofertele, limitele per utilizator, reducerea de nivel, stocul și eligibilitatea sunt calculate cu același `QuoteService` ca la checkout. Prețul istoric și codul promo vechi nu sunt reutilizate; adresa, voucherele și notele nu sunt copiate.
 
@@ -133,15 +142,15 @@ Repetarea este integrală. Un produs retras, stocul insuficient, nivelul neeligi
 
 Previzualizarea are 60 de cereri/minut per cont. Confirmarea împarte limita de 60/minut a operațiilor de coș. Confirmările simultane ale aceleiași stări nu pot cumula repetat cantitățile: prima modifică coșul, iar celelalte primesc o versiune depășită. Nu sunt debitate AP, rezervate stocuri, consumate oferte sau create comenzi. La o eroare de rețea, utilizatorul poate verifica direct coșul; nu se promite memorarea permanentă a cheii unei cereri.
 
-Frontendul așteaptă operațiile de coș în curs înainte de previzualizare/confirmare și leagă dialogul de pagina și sesiunea care l-au deschis. La navigare sau schimbarea contului, dialogul se închide și cererile se anulează. Etapa nu adaugă migrări sau dependențe și este locală, încă nepublicată.
+Frontendul așteaptă operațiile de coș în curs înainte de previzualizare/confirmare și leagă dialogul de pagina și sesiunea care l-au deschis. La navigare sau schimbarea contului, dialogul se închide și cererile se anulează. Etapa nu adaugă migrări sau dependențe și este publicată la 4 decembrie 2026.
 
-## Editarea catalogului — contract local nou
+## Editarea catalogului
 
 `GET /api/admin/rewards/{id}` returnează `product` și `version`. `PUT /api/admin/rewards/{id}` cere această versiune în corpul cererii. Lipsa unei versiuni valide răspunde cu `PRODUCT_VERSION_REQUIRED` (400), iar o modificare concurentă a metadatelor cu `PRODUCT_CHANGED` (409). Clientul trebuie să reîncarce datele și să verifice formularul înainte de o nouă salvare. Versiunea include ID-ul și metadatele produsului, fără stoc: o vânzare nu blochează editarea descrierii și nu poate fi suprascrisă de formularul de metadate.
 
 La o înlocuire absolută a stocului prin PUT este obligatoriu și `expectedStock`, valoarea citită inițial. Lipsa sa răspunde cu `STOCK_VERSION_REQUIRED` (400), iar o diferență cu stocul curent cu `STOCK_CHANGED` (409). Ajustările obișnuite folosesc în continuare `POST /api/admin/rewards/{id}/stock`, cu `delta` și motiv. Acestea se aplică stocului curent sub blocarea produsului.
 
-Clienții administrativi care folosesc PUT trebuie actualizați înaintea publicării. Nu există migrări noi. Produsele nou create primesc un ID cu prefix lizibil și sufix aleatoriu, pentru a evita coliziunea la creări simultane cu același nume. Căile, ID-urile și datele produselor existente sunt păstrate. Etapa este locală, încă nepublicată.
+Clienții administrativi care folosesc PUT trebuie actualizați înaintea publicării. Nu există migrări noi. Produsele nou create primesc un ID cu prefix lizibil și sufix aleatoriu, pentru a evita coliziunea la creări simultane cu același nume. Căile, ID-urile și datele produselor existente sunt păstrate. Funcția este publicată la 4 decembrie 2026.
 
 Interfața `/admin/rewards` oferă căutare, filtre de vizibilitate, sortare și paginare locală. „Produs nou” pornește cu vizibilitate inactivă și permite selectarea unei imagini din biblioteca existentă. Editorul include nume, descrieri, preț, categorie, imagine, livrare, limită de cantitate, nivel, activare și marcaj „nou”, cu previzualizare live. Încărcarea fișierelor noi nu face parte din această etapă. Datele speciale ale insignei Hero rămân protejate.
 
@@ -163,7 +172,7 @@ Pentru pregătirea unei comunicări, adună perioada incidentului, categoriile d
 Exercițiul de migrare executat în această etapă a folosit schema live și date sintetice. Separat, dumpul complet din `/var/backups/gtshop/gtshop-predeploy.dump` a fost restaurat și verificat într-un container izolat, cu aceleași 3 conturi, 16 achiziții și 12 premii. Directorul este protejat pentru root. Copia externă, programul periodic și exercițiul de răspuns la compromitere rămân în plan.
 
 
-## Contract local pentru administrarea promoțiilor
+## Administrarea promoțiilor
 
 `GET /api/admin/promo-codes/{id}` întoarce `{promo, version}`. `PUT` cere versiunea de 64 de caractere hexazecimale; absența ei produce `PROMO_VERSION_REQUIRED` (400), iar o editare concurentă produce `PROMO_CHANGED` (409). Versiunea include condițiile codului și exclude utilizările curente. Cumpărarea nu invalidează editarea descrierii, iar utilizările nu pot fi resetate prin formular. Limita nouă trebuie să acopere utilizările deja confirmate. Codul distribuit nu poate fi redenumit.
 
@@ -174,7 +183,7 @@ Crearea aceluiași cod normalizat este serializată prin advisory lock tranzacț
 Notificările wishlist pentru modificările catalogului, ofertele automate/manuale și revenirea stocului după anulare rulează numai după commit, într-o tranzacție separată. Nu mențin blocate produsele în timpul inserării notificărilor. Eșecul este logat fără date despre destinatari și nu schimbă rezultatul operației deja confirmate; nu există încă outbox persistent sau relivrare automată. Auditul catalogului rămâne atomic, iar contul actorului este blocat înaintea produselor/codurilor.
 
 
-Interfața locală adaugă `/admin/deals` și `/admin/promos` în navigarea administrativă. Ofertele pot fi create imediat, programate, încheiate sau anulate înaintea începerii. Condițiile unei oferte existente rămân fixe; pentru alte condiții se creează o ofertă nouă. Lista afișează maximum cele 200 de oferte întoarse de backend, inclusiv cele încheiate în ultimele 30 de zile. Codurile pot fi create inactive, editate, dezactivate, căutate și copiate. Filtrele și paginarea se aplică datelor încărcate și sunt păstrate în URL.
+Interfața adaugă `/admin/deals` și `/admin/promos` în navigarea administrativă. Ofertele pot fi create imediat, programate, încheiate sau anulate înaintea începerii. Condițiile unei oferte existente rămân fixe; pentru alte condiții se creează o ofertă nouă. Lista afișează maximum cele 200 de oferte întoarse de backend, inclusiv cele încheiate în ultimele 30 de zile. Codurile pot fi create inactive, editate, dezactivate, căutate și copiate. Filtrele și paginarea se aplică datelor încărcate și sunt păstrate în URL.
 
 Formularele au previzualizare live și avertizare pentru modificări nesalvate. Conflictul unui cod păstrează ciorna, blochează salvarea și cere încărcarea explicită a versiunii curente. Simularea reducerii promo folosește suma de după ofertele flash și nivel, aplică rotunjirea/plafonul/minimul, dar nu promite eligibilitatea unui anumit cont și nu consumă codul. Checkout-ul rămâne autoritar. Ciornele nu sunt stocate în browser, iar schimbarea contului închide confirmările și elimină pagina privată.
 

@@ -6,7 +6,7 @@ Actualizat la 4 decembrie 2026.
 
 Backendul folosește Java și Spring Boot, PostgreSQL și Flyway. Frontendul modular este în `frontend/`. Domeniul public trece prin Cloudflare și vhost-ul nginx `gtshop`.
 
-Redesignul editorial folosește alb, grafit și cobalt, ilustrații SVG locale refăcute, catalog aerisit și teme light/dark. Pagina principală, navigarea, catalogul și componentele comune au fost verificate în Chromium la 320–1440 px, împreună cu fluxurile comerciale și de administrare. Auditul din 4 decembrie este în `SECURITY-AUDIT.md`: include remedieri pentru limitarea autentificării și logarea datelor, plus riscurile rămase. Această etapă modifică sursele, fără publicare pe VPS.
+Redesignul editorial folosește alb, grafit și cobalt, ilustrații SVG locale refăcute, catalog aerisit și teme light/dark. Pagina principală, navigarea, catalogul și componentele comune au fost verificate în Chromium la 320–1440 px, împreună cu fluxurile comerciale și de administrare. Auditul din 4 decembrie este în `SECURITY-AUDIT.md`: include remedieri pentru limitarea autentificării și logarea datelor, plus riscurile rămase. Versiunea `f18d611` a fost publicată pe VPS la 4 decembrie 2026, cu migrările V10–V15. Backupul a fost restaurat și verificat fără rețea, iar valorile coloanelor vechi din cele 25 de tabele au fost păstrate. Au rămas 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Verificarea publică Chromium a trecut la 320–1440 px, fără operații de scriere.
 
 Noua aplicație a fost publicată pe `shop.micutu.com` la 11 noiembrie 2026, după confirmarea proprietarului și trecerea CI pe Java 21 și 25. Migrarea V2–V6, cele 3 conturi, cele 16 achiziții și soldurile existente au fost verificate. Filtrarea originii, interfața și API-ul funcționează în producție.
 
@@ -14,9 +14,9 @@ Actualizarea următoare a publicat sesiunile revocabile și preferințele de not
 
 Obiectivul de economisire și corecția reducerilor pentru totaluri mari au fost publicate cu V9. Restaurarea dumpului și păstrarea integrală a celor 24 de tabele existente au fost verificate. Au rămas 3 conturi, 16 achiziții, 16 comenzi și 12 premii. Site-ul public a trecut verificările de browser, inclusiv acțiunea de obiectiv pentru vizitatori și protejarea API-ului privat.
 
-Sursele includ V10 pentru stabilitatea cuvântului Wordle, istoricul personal paginat, filtre și replay fără recompensare suplimentară. Verificarea inițială a acestei funcții a trecut 181 de teste backend pe Java 25, 7 teste JavaScript și fluxurile reale de browser prin nginx. Publicarea pe VPS rămâne separată de actualizarea surselor.
+Sursele includ V10 pentru stabilitatea cuvântului Wordle, istoricul personal paginat, filtre și replay fără recompensare suplimentară. Verificarea inițială a acestei funcții a trecut 181 de teste backend pe Java 25, 7 teste JavaScript și fluxurile reale de browser prin nginx. Funcția este publicată pe VPS împreună cu V10–V15.
 
-Commiturile locale ulterioare adaugă limitarea autentificării per cont, parole frecvente respinse, verificarea în doi pași obligatorie pentru administrare (V12), sezoane lunare de clasament (V13) și întrebări pe paginile de produs, cu moderare (V14). Nimic din acestea nu este publicat; producția rămâne la V9 până la confirmarea proprietarului.
+Actualizarea din 4 decembrie include limitarea autentificării per cont, parole frecvente respinse, verificarea în doi pași obligatorie pentru administrare (V12), sezoane lunare de clasament (V13) și întrebări pe paginile de produs, cu moderare (V14). Aceste funcții sunt publicate; producția este la V15.
 
 ## Etapa 1 · Securitate și funcționare
 
@@ -59,7 +59,7 @@ Comparația, exportul CSV și verificatorul public au fost adăugate în aceast�
 
 1. Confirmarea adresei de email cu token cu expirare și utilizare unică.
 2. Resetarea parolei cu răspuns uniform, limite de încercări și invalidarea sesiunilor.
-3. MFA pentru administratori, cu coduri de recuperare și jurnal de modificări — implementată local, nepublicată. TOTP pentru orice cont, 10 coduri de recuperare de unică folosință, secret criptat, iar API-ul de administrare cere o sesiune confirmată cu codul.
+3. MFA pentru administratori, cu coduri de recuperare și jurnal de modificări — publicată la 4 decembrie 2026. TOTP pentru orice cont, 10 coduri de recuperare de unică folosință, secret criptat, iar API-ul de administrare cere o sesiune confirmată cu codul.
 4. Listă de sesiuni și revocare individuală, inclusiv data ultimei utilizări — publicate și verificate. Logout-ul revocă tokenul pe server. Maximum 10 sesiuni active per cont.
 5. Sesiune în cookie HttpOnly, împreună cu protecția CSRF și reguli explicite SameSite.
 6. Verificarea eligibilității pentru premii costisitoare și recomandări, după activitate reală.
@@ -74,11 +74,11 @@ Serviciul de email și regulile pentru acordarea premiilor vor fi alese înainte
 | --- | --- |
 | Obiectiv de economisire | Implementat și verificat. Premiu țintă pe server, estimare prin calculul checkout, progres AP și o alertă per selecție când devine eligibil |
 | Provocări săptămânale | Obiective cu început și sfârșit, progres verificat și o singură revendicare |
-| Sezoane de clasament | Implementate local, nepublicate. Luni calendaristice (ora României), top 10 după XP-ul lunii, minimum 300 XP, premii de 500/300/200/100 AP fără XP suplimentar, arhivă publică, numărătoare inversă și podiumuri pe profil |
+| Sezoane de clasament | Publicate la 4 decembrie 2026. Luni calendaristice (ora României), top 10 după XP-ul lunii, minimum 300 XP, premii de 500/300/200/100 AP fără XP suplimentar, arhivă publică, numărătoare inversă și podiumuri pe profil |
 | Trasee de învățare | Colecții de quiz-uri pe Java, frontend, Python și DevOps |
-| Explicații după quiz | Caiet privat implementat local, nepublicat: întrebări și alegeri salvate, filtre pe categorie și greșeli, statistici și recapitulare interactivă fără AP. Resursele autorilor rămân de adăugat |
-| Istoric Wordle | Implementat local, nepublicat. Paginare, filtre, replay pentru rundele încheiate și distribuire cu scor și grilă fără litere |
-| Provocări de breaslă | Implementate local, nepublicate. Un obiectiv săptămânal rotit (XP, quiz-uri, Wordle, zile de prezență, misiuni), cu țintă după membrii activi. Contribuția rămâne la breasla din momentul câștigului. Membrii cu contribuție minimă primesc 150 AP dacă breasla atinge ținta, cel mult un premiu pe săptămână |
+| Explicații după quiz | Caiet privat publicat la 4 decembrie 2026: întrebări și alegeri salvate, filtre pe categorie și greșeli, statistici și recapitulare interactivă fără AP. Resursele autorilor rămân de adăugat |
+| Istoric Wordle | Publicat la 4 decembrie 2026. Paginare, filtre, replay pentru rundele încheiate și distribuire cu scor și grilă fără litere |
+| Provocări de breaslă | Publicate la 4 decembrie 2026. Un obiectiv săptămânal rotit (XP, quiz-uri, Wordle, zile de prezență, misiuni), cu țintă după membrii activi. Contribuția rămâne la breasla din momentul câștigului. Membrii cu contribuție minimă primesc 150 AP dacă breasla atinge ținta, cel mult un premiu pe săptămână |
 | Preferințe de notificare | Implementată selectarea a cinci categorii de alerte în aplicație. Agregarea periodică rămâne de evaluat |
 | Colecții de premii | Liste tematice și recomandări explicate prin preferințe explicite |
 | Alerte de obiectiv | Notificări când premiul țintă revine în stoc sau intră în ofertă |
@@ -91,19 +91,19 @@ Caietul de quiz păstrează numai răspunsurile trimise după activarea V11. În
 
 ## Etapa 5 · Magazin și comunitate
 
-Contractul administrativ pentru promoții este întărit local: editări condiționate de versiune, contoare păstrate la cumpărare, eliminarea explicită a expirării și coduri duplicate respinse controlat. Generatorul zilnic evită ofertele programate suprapuse, iar notificările wishlist rulează după commit. Interfața de administrare a promoțiilor este implementată și verificată local, nepublicată.
+Contractul administrativ pentru promoții este întărit și publicat: editări condiționate de versiune, contoare păstrate la cumpărare, eliminarea explicită a expirării și coduri duplicate respinse controlat. Generatorul zilnic evită ofertele programate suprapuse, iar notificările wishlist rulează după commit. Interfața de administrare a promoțiilor este publicată la 4 decembrie 2026.
 
-- Editor de produse — implementat și verificat local, nepublicat. Creare și editare cu previzualizare live, imagini din biblioteca locală, activare, marcaj „nou”, tip de livrare, nivel minim și limite. Stocul se ajustează separat; versiunile vechi nu pot suprascrie modificările concurente.
-- Editor de oferte și coduri promo — implementat și verificat local, nepublicat. Oferte imediate/programate, încheiere și anulare confirmate, coduri procentuale sau fixe, plafon, minim, expirare, utilizări, activare și simularea reducerii. Filtrele și paginarea se păstrează în URL; conflictele păstrează ciorna, iar schimbarea contului elimină pagina și confirmările.
+- Editor de produse — publicat la 4 decembrie 2026. Creare și editare cu previzualizare live, imagini din biblioteca locală, activare, marcaj „nou”, tip de livrare, nivel minim și limite. Stocul se ajustează separat; versiunile vechi nu pot suprascrie modificările concurente.
+- Editor de oferte și coduri promo — publicat la 4 decembrie 2026. Oferte imediate/programate, încheiere și anulare confirmate, coduri procentuale sau fixe, plafon, minim, expirare, utilizări, activare și simularea reducerii. Filtrele și paginarea se păstrează în URL; conflictele păstrează ciorna, iar schimbarea contului elimină pagina și confirmările.
 - Notificări deduplicate la începutul ofertelor programate, cu livrare persistentă și reîncercări. Notificările actuale pentru ofertele manuale sunt declanșate la crearea cu început imediat.
-- Cozi de moderare pentru recenzii și propuneri, cu motiv și istoric — implementate local, nepublicate. Secțiunea „Moderare” reunește întrebările fără răspuns, conținutul raportat și propunerile în așteptare; autorul primește motivul, iar decizia apare în jurnal.
+- Cozi de moderare pentru recenzii și propuneri, cu motiv și istoric — publicate la 4 decembrie 2026. Secțiunea „Moderare” reunește întrebările fără răspuns, conținutul raportat și propunerile în așteptare; autorul primește motivul, iar decizia apare în jurnal.
 - Anunțuri către membri, cu previzualizare și confirmare a destinatarilor.
-- Căutare și filtrare în istoricul comenzilor, cu legături către produs — implementate și verificate local, nepublicate. Căutare după ID și numele istoric al produsului, status, livrare, perioadă și sortare; rezumate fără adrese sau vouchere.
-- Repetarea unei comenzi — implementată și verificată local, nepublicată. Previzualizare la prețurile actuale, păstrarea produselor existente în coș și confirmare legată de starea verificată. Dacă repetarea integrală nu este posibilă, coșul rămâne neschimbat; plata rămâne în checkout.
+- Căutare și filtrare în istoricul comenzilor, cu legături către produs — publicate la 4 decembrie 2026. Căutare după ID și numele istoric al produsului, status, livrare, perioadă și sortare; rezumate fără adrese sau vouchere.
+- Repetarea unei comenzi — publicată la 4 decembrie 2026. Previzualizare la prețurile actuale, păstrarea produselor existente în coș și confirmare legată de starea verificată. Dacă repetarea integrală nu este posibilă, coșul rămâne neschimbat; plata rămâne în checkout.
 - Rezervări de stoc cu expirare, pentru a limita blocarea inventarului.
 - Instrucțiuni de livrare specifice fiecărui premiu digital.
 - Integrare reală cu furnizorul de transport ales și actualizări verificate de status.
-- Întrebări despre produse, cu raportare, moderare și limite de publicare — implementate local, nepublicate. Răspunsurile celor care au primit premiul sunt marcate, iar ale echipei apar ca oficiale. Există voturi „util”, raportare, cel mult 5 întrebări și 20 de răspunsuri pe zi, notificări pentru autor și export GDPR.
+- Întrebări despre produse, cu raportare, moderare și limite de publicare — publicate la 4 decembrie 2026. Răspunsurile celor care au primit premiul sunt marcate, iar ale echipei apar ca oficiale. Există voturi „util”, raportare, cel mult 5 întrebări și 20 de răspunsuri pe zi, notificări pentru autor și export GDPR.
 - Listă publică de funcții cerute și statusul deciziilor de produs.
 - Exporturi administrative limitate pe rol, cu jurnal și minimizarea datelor.
 
@@ -113,7 +113,7 @@ Verificarea locală include backendul cu PostgreSQL real, teste pentru securitat
 
 Buildul frontend generează HTML pentru catalog și produsele active, titluri și canonical pentru paginile publice, sitemap și robots. Metadatele pentru paginile private sunt completate prin `X-Robots-Tag` și aplicație. Paginile generate trebuie reconstruite când se schimbă catalogul.
 
-Pagina de ajutor publică FAQPage, iar produsele publică Product și BreadcrumbList. Schema produselor este comună paginii live și HTML-ului static, generat din aceeași sursă. Build-ul respinge JSON-LD invalid, paginile fără canonical unic sau h1 și paginile lipsă din sitemap. ESLint (fixat pe 10.13.0) rulează în CI pentru identificatori nedefiniți, importuri nefolosite și cod inaccesibil. Dependabot propune săptămânal actualizări pentru Maven și npm, iar lunar pentru Actions, după 14 zile de la publicarea versiunii. Implementate local, nepublicate.
+Pagina de ajutor publică FAQPage, iar produsele publică Product și BreadcrumbList. Schema produselor este comună paginii live și HTML-ului static, generat din aceeași sursă. Build-ul respinge JSON-LD invalid, paginile fără canonical unic sau h1 și paginile lipsă din sitemap. ESLint (fixat pe 10.13.0) rulează în CI pentru identificatori nedefiniți, importuri nefolosite și cod inaccesibil. Dependabot propune săptămânal actualizări pentru Maven și npm, iar lunar pentru Actions, după 14 zile de la publicarea versiunii. Publicate la 4 decembrie 2026.
 
 De continuat după publicare cu măsurători din trafic real.
 
