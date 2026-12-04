@@ -102,6 +102,18 @@ Migrarea V7 adaugă registrul de sesiuni. JWT-urile emise anterior nu au o intra
 
 Logout-ul confirmat revocă sesiunea curentă în baza de date. Schimbarea parolei și deconectarea celorlalte dispozitive invalidează toate tokenurile anterioare și emit o sesiune nouă pentru dispozitivul curent. O cerere deja autorizată înaintea revocării poate încă termina operația în curs. Metadatele sesiunilor expirate sunt eliminate zilnic. Lista nu păstrează IP-uri sau user-agent complet.
 
+## Sesiuni browser HttpOnly
+
+Actualizarea din 5 decembrie este verificată local și pregătită pentru publicare. Nu adaugă migrări; schema rămâne V15. Backendul și frontendul trebuie înlocuite în aceeași fereastră de mentenanță. Păstrează cheile JWT/MFA și configurația bazei. Implicit, `SESSION_COOKIE_SECURE=true`; valoarea `false` este destinată exclusiv preview-ului HTTP izolat.
+
+Browserul folosește `__Host-rh-session` și `__Host-rh-csrf`, ambele HttpOnly/Secure/SameSite=Strict, fără Domain și cu Path=/. `GET /api/auth/session` reface starea în memorie, iar `GET /api/auth/csrf` furnizează tokenul mascat pentru `X-XSRF-TOKEN`. Clientul trimite `X-Session-Transport: cookie` și, când are sesiune, identificatorul public `X-Session-ID`. JWT-ul nu este expus în răspunsurile de autentificare pentru browser. Răspunsurile CSRF/session nu se cachează.
+
+`gt.session` este eliminat la încărcare. Taburile vechi trebuie reîncărcate și utilizatorul se reconectează. Un fetch vechi către API, fără transport declarat, primește 426 `CLIENT_UPDATE_REQUIRED`. Semnalele dintre taburi conțin numai un nonce; starea personală se elimină înainte de bootstrap. `SESSION_CHANGED` sau `CSRF_INVALID` cere verificarea stării înainte de repetarea manuală a acțiunii. Clientul nu repetă automat comenzile sau alte scrieri.
+
+Clienții API care păstrează JWT declară `X-Session-Transport: bearer` și trimit `Authorization: Bearer …` pentru acces privat. Acest mod nu folosește cookie-ul browserului. Clienții fără Fetch Metadata, precum curl, rămân compatibili cu Bearer. Scripturile Node declară transportul explicit. JWT-urile existente rămân valabile conform expirării/registrului, până la revocare; durata implicită de 7 zile nu este schimbată.
+
+La verificarea publică se folosesc numai GET-uri anonime: catalog 200, bootstrap neautentificat, CSRF cu atributele cookie-ului și API privat 401. Înscrierea, MFA, logout-ul, ștergerea și checkout-ul se verifică numai în baza sintetică. Backupul și amprentele tuturor tabelelor se verifică înainte de redeschidere. Fără migrări și cu date identice, revenirea se face prin aplicația precedentă; restaurarea unui dump după reluarea scrierilor necesită reconciliere explicită.
+
 ## Obiectivul de economisire
 
 Obiectivul de economisire folosește tabelul adăugat de V9, cu maximum un premiu țintă per cont. Verificarea alertelor rulează la intervale de 60 de secunde, în loturi de maximum 100, cu tranzacție separată per cont. Configurația `rewardhub.goals-alerts-delay-ms` schimbă intervalul; testele folosesc un interval mare și declanșează verificările explicit. Alerta respectă categoria de progres și se trimite o singură dată pentru selecția curentă. Selectarea repetată a aceluiași premiu păstrează această stare. Schimbarea sau eliminarea obiectivului nu afectează AP, inventarul ori comenzile.

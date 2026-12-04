@@ -1,6 +1,6 @@
 # Plan de produs RewardHub
 
-Actualizat la 4 decembrie 2026.
+Actualizat la 5 decembrie 2026.
 
 ## Starea verificată
 
@@ -61,7 +61,7 @@ Comparația, exportul CSV și verificatorul public au fost adăugate în aceast�
 2. Resetarea parolei cu răspuns uniform, limite de încercări și invalidarea sesiunilor.
 3. MFA pentru administratori, cu coduri de recuperare și jurnal de modificări — publicată la 4 decembrie 2026. TOTP pentru orice cont, 10 coduri de recuperare de unică folosință, secret criptat, iar API-ul de administrare cere o sesiune confirmată cu codul.
 4. Listă de sesiuni și revocare individuală, inclusiv data ultimei utilizări — publicate și verificate. Logout-ul revocă tokenul pe server. Maximum 10 sesiuni active per cont.
-5. Sesiune în cookie HttpOnly, împreună cu protecția CSRF și reguli explicite SameSite.
+5. Sesiune în cookie HttpOnly, împreună cu CSRF și SameSite=Strict — implementată și verificată local la 5 decembrie 2026. Transportul API Bearer este separat, credencialul vechi din browser este eliminat, iar schimbarea contului între taburi este verificată pe server și client. Publicarea coordonată este pregătită; durata/inactivitatea sesiunilor privilegiate rămân de revizuit.
 6. Verificarea eligibilității pentru premii costisitoare și recomandări, după activitate reală.
 7. Invitații cu limite configurabile și istoric de acordare a bonusurilor.
 8. Migrarea la o generație Spring Boot cu suport OSS activ.

@@ -1,6 +1,22 @@
 # Audit RewardHub
 
-Evaluare începută la 11 noiembrie 2026, actualizată la 4 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
+Evaluare începută la 11 noiembrie 2026, actualizată la 5 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
+
+## Sesiuni browser — 5 decembrie 2026
+
+SEC-07 este remediată în cod și verificată local; publicarea este pregătită. Browserul primește JWT-ul numai în `__Host-rh-session`, cu `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` și fără `Domain`. Loginul, înscrierea, confirmarea MFA și rotația parolei/sesiunii nu returnează JWT în JSON. Bootstrapul expune numai metadatele sesiunii și profilul. Credencialul vechi `gt.session` este eliminat din browser; `localStorage` păstrează pentru sincronizare numai un nonce fără date personale. Utilizatorii interfeței vechi trebuie să reîncarce pagina și să se autentifice din nou.
+
+CSRF este verificat inclusiv la login și la cererile implicite cu cookie. Se folosește repository-ul Spring cu cookie `__Host-rh-csrf` HttpOnly și token XOR mascat obținut printr-un GET fără cache. Rotația are loc numai la emiterea reală a sesiunii și la logout. O regresie verifică două scrieri autentificate consecutive: reconstruirea autentificării JWT nu mai șterge cookie-ul CSRF după prima scriere.
+
+Fiecare cerere asociată unei sesiuni trimite identificatorul public așteptat. Un tab cu identitate veche primește `SESSION_CHANGED` înainte de a citi sau modifica datele noului cont. Clientul verifică proprietarul și înainte de trimitere, și după răspuns, serializează scrierile între taburi prin Web Locks și elimină datele private la semnalele BroadcastChannel/storage. Nu reîncearcă automat mutațiile. Logout-ul nereușit păstrează sesiunea vizibilă și cere reîncercare, iar logout-ul confirmat și ștergerea contului elimină cookie-ul.
+
+Clienții API Bearer sunt păstrați. Selectarea acestui transport ignoră complet cookie-urile ambientale, astfel încât un script nu poate transforma cookie-ul într-un JWT exportabil printr-un endpoint de rotație. Cererile fetch ale interfeței vechi, fără transport explicit, primesc `CLIENT_UPDATE_REQUIRED` (426). Scripturile Node care folosesc API-ul declară și ele transportul. Tokenurile Bearer existente nu sunt revocate în masă de această publicare; rămân supuse expirării, versiunii contului și registrului de sesiuni.
+
+Dovezi locale: 271 de teste backend pe Java 25, apoi cele 8 teste ale transportului browser după restrângerea filtrului de migrare la API; 12 teste frontend, 2 de tooling, ESLint și verificarea celor 52 de module. Chromium prin nginx și PostgreSQL izolat a trecut fluxurile comerciale, MFA, administrarea, izolarea conturilor și deconectarea cu rețea întreruptă. Buildul are 21 de pagini verificate. Gitleaks a verificat istoricul și sursele curente, cu arhiva 8.30.1 verificată SHA-256. Auditul npm nu are vulnerabilități raportate; cele trei excepții Spring de mai jos rămân condiționate și expiră la 11 decembrie. Nu a fost actualizat remote-ul și nu s-a executat CI pentru aceste commituri.
+
+Riscul principal rămas pentru această schimbare este executarea unui script autorizat compromis: HttpOnly împiedică citirea cookie-ului, dar nu acțiunile din aceeași origine. Durata JWT rămâne 7 zile; limitele de inactivitate și durata conturilor privilegiate sunt restante. Nu există migrări noi, furnizori noi sau rotații de secrete. Aria unui compromis complet al backendului, lipsa unui MTTD măsurat și cerințele operaționale rămân cele documentate mai jos.
+
+Repetiția procedurală pentru o sesiune compromisă a urmărit izolarea API-ului, revocarea prin registru/versiune, verificarea accesului refuzat și reconectarea. Testele izolate confirmă logout-all și invalidarea vechii credențiale. Revenirea acestei etape păstrează mentenanța până la verificarea aplicației precedente; dacă datele sunt identice și nu există migrări, nu necesită restaurarea bazei. După redeschiderea scrierilor nu se restaurează automat dumpul vechi. Aceasta nu înlocuiește exercițiul operațional complet de incident și alertare.
 
 ## Reevaluare din 4 decembrie 2026
 
@@ -37,7 +53,7 @@ Verificarea locală pe Java 25 a trecut 263 de teste backend, inclusiv 5 teste n
 
 | STRIDE | Scenariu actual | Probabilitate | Impact |
 | --- | --- | --- | --- |
-| Spoofing și elevation of privilege | Un script executat în aceeași origine citește tokenul persistent din `localStorage`, inclusiv pe un cont administrativ | Medie, condiționată de XSS sau compromiterea unui script autorizat | Ridicat |
+| Spoofing și elevation of privilege | Un script autorizat compromis execută acțiuni în sesiunea browserului, inclusiv pe un cont administrativ; HttpOnly împiedică citirea cookie-ului | Medie, condiționată de XSS sau compromiterea unui script autorizat | Ridicat |
 | Tampering | Conturi multiple revendică bonusuri și premii fără identitate/email confirmat, de la surse distribuite | Medie | Ridicat pentru stoc și costul premiilor |
 | Information disclosure și DoS | Compromiterea backendului sau epuizarea resurselor afectează datele conturilor și disponibilitatea pe VPS-ul comun | Medie | Ridicat |
 
@@ -56,7 +72,7 @@ Runbookul rămâne în `deploy/README.md`: conservarea dovezilor cu acces restr�
 ### Condiții rămase pentru publicare
 
 - Confirmarea emailului și eligibilitate verificată pentru beneficii; limitele per IP nu elimină conturile multiple.
-- Mutarea sesiunii în cookie HttpOnly împreună cu CSRF/SameSite, revizuirea duratei sesiunilor privilegiate și migrarea coordonată a clienților.
+- Publicarea coordonată a transportului HttpOnly verificat la 5 decembrie și revizuirea duratei/inactivității sesiunilor privilegiate.
 - Migrarea la Spring cu suport OSS și reevaluarea celor trei excepții până la 11 decembrie.
 - Backup extern cu retenție și restaurare periodică, alertare operațională și exercițiu de incident.
 - Calibrarea limitelor de execuție SQL/blocare și teste de capacitate în afara producției; auditul nu a măsurat rezistența la DoS distribuit.
@@ -82,7 +98,7 @@ Au fost găsite 3 conturi și 16 achiziții în baza live la verificarea iniția
 | SEC-04 | P1 | Rate limiterul putea depăși capacitatea, iar curățarea după fereastra altei rute putea elimina limite zilnice active | Capacitate strictă, ceas monotonic, ferestre păstrate per cheie și test de regresie |
 | SEC-05 | P1 | Tomcat inclus de BOM avea remedieri publicate ulterior | Actualizat la 10.1.61, teste backend executate |
 | SEC-06 | P1 | Inventarul Maven a semnalat versiuni afectate de Jackson, pgJDBC, Log4j API și Commons Lang | Versiunile corectate sunt fixate explicit în pom. Scanare OSV și teste repetate |
-| SEC-07 | P1 | Tokenul Bearer este persistent în localStorage și rămâne accesibil scripturilor de aceeași origine | Escapare, redirecționări validate și CSP strict pregătite. Sesiunea HttpOnly și CSRF sunt în plan |
+| SEC-07 | P1 | Tokenul Bearer era persistent în localStorage și accesibil scripturilor de aceeași origine | Cookie HttpOnly/Secure/Strict, CSRF, transport API separat și migrare coordonată implementate și verificate local la 5 decembrie |
 | SEC-08 | P1 | Conturile neconfirmate primesc AP care pot fi folosite pentru premii | Confirmarea emailului și eligibilitatea pentru beneficii sunt restante. Rate limitingul și limitele existente reduc numai o parte din abuz |
 | SEC-09 | P2 | Redirecționările și linkurile interne puteau accepta ambiguități cu slash-uri și backslash-uri | Validare de origine și cale normalizată, teste pentru formele periculoase |
 | SEC-10 | P2 | Răspunsurile întârziate ale unei sesiuni puteau actualiza indicatorii contului următor | Actualizări condiționate de tokenul cererii, resetarea stării la schimbarea contului. Verificări extinse la notificări și la emiterea tokenului după schimbarea parolei/logout-all |
