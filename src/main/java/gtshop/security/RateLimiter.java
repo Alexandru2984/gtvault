@@ -49,11 +49,11 @@ public class RateLimiter {
         return true;
     }
 
-    /** Verifica fara a consuma: true daca cheia a atins deja limita in fereastra curenta. */
+    /** Verifică fără consum: refuză și cheile noi dacă nu mai putem memora încercările lor. */
     public synchronized boolean isExhausted(String key, int limit, long windowMillis) {
         Bucket bucket = hits.get(key);
         if (bucket == null) {
-            return false;
+            return hits.size() >= maxKeys;
         }
         long now = ticker.getAsLong();
         long window = TimeUnit.MILLISECONDS.toNanos(windowMillis);

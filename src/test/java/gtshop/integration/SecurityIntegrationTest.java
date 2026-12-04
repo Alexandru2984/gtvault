@@ -111,6 +111,16 @@ class SecurityIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void bindingErrorsReturnOnlyJsonMessagesWithoutRejectedValues() throws Exception {
+        String payload = "<img src=x onerror=alert(1)>";
+        var result = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", payload, "name", "Tester", "password", "Parola-Sigura-123"))))
+                .andExpect(status().isBadRequest()).andReturn();
+        assertThat(result.getResponse().getContentType()).startsWith(MediaType.APPLICATION_JSON_VALUE);
+        assertThat(result.getResponse().getContentAsString()).doesNotContain(payload, "rejectedValue", "stackTrace");
+    }
+
+    @Test
     void securityHeadersArePresent() throws Exception {
         mvc.perform(get("/api/rewards"))
                 .andExpect(status().isOk())

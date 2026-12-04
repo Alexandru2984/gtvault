@@ -1,9 +1,9 @@
 package gtshop.web;
 
+import gtshop.util.SafeLog;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.CannotAcquireLockException;
@@ -111,14 +111,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+        log.warn("Data integrity violation ({})", ex.getMostSpecificCause().getClass().getName());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body("CONFLICT", "Operațiunea intră în conflict cu datele existente."));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
-        String errorId = UUID.randomUUID().toString().substring(0, 8);
-        log.error("Unhandled error [{}]", errorId, ex);
+        String errorId = SafeLog.failure(log, "Unhandled error", ex);
         Map<String, Object> body = body("INTERNAL_ERROR", "A apărut o eroare internă. Cod: " + errorId);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }

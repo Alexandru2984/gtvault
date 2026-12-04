@@ -1,5 +1,6 @@
 package gtshop.service;
 
+import gtshop.util.SafeLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,12 +24,12 @@ public class GuildChallengeScheduler {
                 log.info("Saptamani de provocari inchise: {}", closed);
             }
         } catch (RuntimeException e) {
-            log.error("Inchiderea provocarilor de breasla a esuat; se reia la urmatoarea verificare", e);
+            SafeLog.failure(log, "Inchiderea provocarilor de breasla a esuat; se reia la urmatoarea verificare", e);
         }
         try {
             challenges.ensureCurrentWeek();
         } catch (RuntimeException e) {
-            log.error("Provocarile saptamanii curente nu au putut fi create", e);
+            SafeLog.failure(log, "Provocarile saptamanii curente nu au putut fi create", e);
         }
     }
 }

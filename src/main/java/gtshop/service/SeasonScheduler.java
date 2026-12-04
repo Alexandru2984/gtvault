@@ -1,5 +1,6 @@
 package gtshop.service;
 
+import gtshop.util.SafeLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,7 +24,7 @@ public class SeasonScheduler {
                 log.info("Sezoane inchise: {}", closed);
             }
         } catch (RuntimeException e) {
-            log.error("Inchiderea sezonului a esuat; se reia la urmatoarea verificare", e);
+            SafeLog.failure(log, "Inchiderea sezonului a esuat; se reia la urmatoarea verificare", e);
         }
     }
 }

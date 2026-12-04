@@ -136,10 +136,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(String rawEmail, String password, String userAgent, String clientIp) {
-        if (throttle.blocked(rawEmail, clientIp)) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_THROTTLED",
-                    "Prea multe încercări nereușite pentru acest cont. Încearcă din nou mai târziu.");
-        }
+        requireLoginCapacity(rawEmail, clientIp);
         String email;
         try {
             email = InputSanitizer.normalizeEmail(rawEmail);
@@ -155,6 +152,8 @@ public class AuthService {
         // Reîncărcăm sub blocare înainte de verificare, inclusiv pentru conturile suspendate.
         // Astfel o schimbare concurentă de parolă nu permite emiterea unei sesiuni cu parola veche.
         user = wallet.lockForAdmin(user.getId());
+        // Încercările care au așteptat blocarea trebuie să respecte și eșecurile apărute între timp.
+        requireLoginCapacity(rawEmail, clientIp);
         if (!passwordEncoder.matches(password == null ? "" : password, user.getPassword())) {
             throw failed(rawEmail, clientIp);
         }
@@ -183,6 +182,7 @@ public class AuthService {
         UserProfile user = wallet.lockForAdmin(initial.userId());
         // Recitim provocarea dupa blocare: incercarile simultane sunt numarate strict.
         var challenge = challenges.peek(challengeId).orElseThrow(AuthService::expiredChallenge);
+        requireLoginCapacity(challenge.email(), clientIp);
         if (user.isBanned() || user.getTokenVersion() != challenge.tokenVersion()) {
             challenges.consume(challengeId);
             throw expiredChallenge();
@@ -205,6 +205,13 @@ public class AuthService {
     private static ApiException expiredChallenge() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "MFA_CHALLENGE_EXPIRED",
                 "Pasul de verificare a expirat. Autentifică-te din nou cu email și parolă.");
+    }
+
+    private void requireLoginCapacity(String email, String clientIp) {
+        if (throttle.blocked(email, clientIp)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_THROTTLED",
+                    "Prea multe încercări nereușite pentru acest cont. Încearcă din nou mai târziu.");
+        }
     }
 
     /** Invalideaza toate token-urile emise anterior pentru acest cont. */
