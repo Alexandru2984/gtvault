@@ -3,6 +3,7 @@ package gtshop.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -124,6 +125,33 @@ class BrowserSessionIntegrationTest extends AbstractIntegrationTest {
         assertThat(readJson(result).path("sessionId").asText()).isNotEqualTo(browser.id());
         mvc.perform(get("/api/user/me").cookie(browser.cookie()).header("X-Session-ID", browser.id()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void staleBrowserClientsMustReloadBeforeTheyCanUseOrCreateJavascriptCredentials() throws Exception {
+        TestUser user = register();
+        var result = mvc.perform(getAs("/api/user/me", user).header("Sec-Fetch-Mode", "cors"))
+                .andExpect(status().is(426)).andReturn();
+        assertThat(readJson(result).path("error").asText()).isEqualTo("CLIENT_UPDATE_REQUIRED");
+        mvc.perform(post("/api/auth/login").header("Sec-Fetch-Mode", "cors")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", user.email(), "password", "Parola-Sigura-123"))))
+                .andExpect(status().is(426));
+        mvc.perform(getAs("/api/user/me", user).header("Sec-Fetch-Mode", "cors").header("X-Session-Transport", "bearer"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void normalAuthenticatedRequestsDoNotClearCsrfBetweenConsecutiveWrites() throws Exception {
+        Browser browser = browser();
+        Csrf csrf = csrf();
+        for (String endpoint : new String[] {"/api/wishlist/rew-templatecv", "/api/user/saving-goal"}) {
+            var result = mvc.perform(put(endpoint).cookie(browser.cookie(), csrf.cookie())
+                    .header("X-Session-ID", browser.id()).header("X-XSRF-TOKEN", csrf.token())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"rewardId\":\"rew-templatecv\"}"))
+                    .andExpect(status().isOk()).andReturn();
+            assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).isEmpty();
+        }
     }
 
     @Test

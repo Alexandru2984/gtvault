@@ -46,11 +46,14 @@ public class SecurityConfig {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             // Cookie-urile cer CSRF inclusiv la login. Clienții Bearer nu primesc identitate din cookie.
-            .csrf(csrf -> csrf.csrfTokenRepository(cookies.csrfRepository()).requireCsrfProtectionMatcher(cookies::needsCsrf))
+            .csrf(csrf -> csrf.csrfTokenRepository(cookies.csrfRepository())
+                .sessionAuthenticationStrategy(new org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy())
+                .requireCsrfProtectionMatcher(cookies::needsCsrf))
             .httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
             .requestCache(AbstractHttpConfigurer::disable)
+            // Autentificarea se reconstruiește la fiecare cerere; rotația CSRF are loc doar la emitere/logout.
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h
                 .frameOptions(f -> f.deny())

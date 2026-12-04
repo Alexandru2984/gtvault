@@ -34,14 +34,16 @@ public class UserController {
     private final CurrentUser currentUser;
     private final PrivacyService privacy;
     private final TimeService time;
+    private final gtshop.security.SessionCookies cookies;
 
     public UserController(gtshop.service.UserService userService, UserRepository userRepository, CurrentUser currentUser,
-                          PrivacyService privacy, TimeService time) {
+                          PrivacyService privacy, TimeService time, gtshop.security.SessionCookies cookies) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.currentUser = currentUser;
         this.privacy = privacy;
         this.time = time;
+        this.cookies = cookies;
     }
 
     public record ProfileUpdate(@Size(max = 80) String name, @Size(max = 120) String avatar, Boolean publicProfile,
@@ -108,8 +110,11 @@ public class UserController {
     @PostMapping("/account/delete")
     @Operation(summary = "Șterge definitiv contul și toate datele (cere parola și confirmarea „STERGE”)")
     @RateLimit(name = "account-delete", limit = 5, windowSeconds = 3600)
-    public Map<String, Object> deleteAccount(@RequestBody DeleteAccountRequest request) {
-        return privacy.deleteAccount(currentUser.requireId(), request.password(), request.confirmation());
+    public Map<String, Object> deleteAccount(@RequestBody DeleteAccountRequest request,
+            jakarta.servlet.http.HttpServletRequest http, jakarta.servlet.http.HttpServletResponse response) {
+        var result = privacy.deleteAccount(currentUser.requireId(), request.password(), request.confirmation());
+        cookies.clear(http, response);
+        return result;
     }
 
     @GetMapping("/avatars")

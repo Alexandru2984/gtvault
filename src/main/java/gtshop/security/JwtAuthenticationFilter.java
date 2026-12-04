@@ -45,6 +45,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        // Taburile cu module vechi trebuie reîncărcate înainte să poată crea alte credențiale JS.
+        String fetchMode = request.getHeader("Sec-Fetch-Mode");
+        String transport = request.getHeader(SessionCookies.TRANSPORT_HEADER);
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.startsWith("/api/") && ("cors".equals(fetchMode) || "same-origin".equals(fetchMode))
+                && !"OPTIONS".equals(request.getMethod())
+                && !"cookie".equalsIgnoreCase(transport) && !"bearer".equalsIgnoreCase(transport)) {
+            response.setStatus(426);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            json.writeValue(response.getOutputStream(), gtshop.web.GlobalExceptionHandler.body("CLIENT_UPDATE_REQUIRED",
+                    "Aplicația a fost actualizată. Reîncarcă pagina înainte de a continua."));
+            return;
+        }
         String header = request.getHeader("Authorization");
         boolean browser = cookies.browser(request);
         String token = browser ? cookies.token(request) : header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
@@ -66,7 +80,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             });
         }
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        String path = request.getRequestURI().substring(request.getContextPath().length());
         if (browser && auth != null && auth.getPrincipal() instanceof AuthUser user
                 && !path.equals("/api/auth/session") && !path.equals("/api/auth/csrf")
                 && !user.sessionId().equals(request.getHeader(SessionCookies.SESSION_HEADER))) {
