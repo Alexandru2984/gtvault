@@ -371,9 +371,9 @@ async function setari({ body, signal, alive, rerender }) {
       if (problem) { err.textContent = problem; err.hidden = false; return; }
       await busy(qs('[type=submit]', form), async () => {
         try {
-          const token = state.token;
+          const token = state.sessionId;
           const r = await post('/auth/password', { currentPassword: cur, newPassword: next });
-          if (!alive() || state.token !== token) return;
+          if (!alive() || (state.sessionId !== token && state.sessionId !== r.sessionId)) return;
           startSession(r);
           form.reset();
           toastOk(r.message, { icon: '🔐' });
@@ -385,9 +385,9 @@ async function setari({ body, signal, alive, rerender }) {
       if (!(await confirmDialog({ title: 'Deconectezi celelalte dispozitive?', body: 'Rămâi conectat doar aici. Pe celelalte dispozitive va trebui să intri din nou.', confirmText: 'Deconectează' }))) return;
       await busy(b, async () => {
         try {
-          const token = state.token;
+          const token = state.sessionId;
           const r = await post('/auth/logout-all');
-          if (!alive() || state.token !== token) return;
+          if (!alive() || (state.sessionId !== token && state.sessionId !== r.sessionId)) return;
           startSession(r);
           toastOk(r.message, { icon: '🔐' });
           await sessions.refresh();

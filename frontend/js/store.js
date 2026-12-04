@@ -1,11 +1,14 @@
 // Starea globala a aplicatiei: sesiune, sold, cos, wishlist, notificari. Evenimente simple pub/sub.
-import { get, configureApi } from './api.js';
+import { get, configureApi, withSessionLock, resetCsrf } from './api.js';
 
-const TOKEN_KEY = 'gt.session';
+const CHANGE_KEY = 'gt.auth-change';
+let generation = 0;
+let lastSignal = null;
+const channel = typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('rewardhub-session') : null;
 const listeners = new Map();
 
 export const state = {
-  token: null,
+  sessionId: null,
   expiresAt: 0,
   user: null,
   tier: null,
@@ -33,28 +36,29 @@ function storage() {
 
 // ------------------------------------------------------------------ sesiune
 
-export function loadSession() {
-  try {
-    const raw = storage()?.getItem(TOKEN_KEY);
-    if (!raw) return false;
-    const s = JSON.parse(raw);
-    if (s && typeof s.token === 'string' && s.expiresAt > Date.now()) {
-      if (state.user?.id !== s.user?.id) clearAccountData();
-      state.token = s.token;
-      state.expiresAt = s.expiresAt;
-      state.user = s.user || null;
-      return true;
-    }
-    storage()?.removeItem(TOKEN_KEY);
-  } catch { /* stocarea poate fi indisponibila */ }
-  return false;
+function announceSession() {
+  lastSignal = crypto.randomUUID();
+  channel?.postMessage(lastSignal);
+  try { storage()?.setItem(CHANGE_KEY, lastSignal); } catch { /* BroadcastChannel și revenirea în tab rămân active */ }
 }
 
-function persist() {
-  try {
-    if (state.token) storage()?.setItem(TOKEN_KEY, JSON.stringify({ token: state.token, expiresAt: state.expiresAt, user: state.user }));
-    else storage()?.removeItem(TOKEN_KEY);
-  } catch { /* stocare plina sau blocata: sesiunea ramane doar in memorie */ }
+function removeLegacyCredential() {
+  try { storage()?.removeItem('gt.session'); } catch { /* stocare indisponibilă */ }
+}
+removeLegacyCredential();
+
+export function loadSession() {
+  const request = generation;
+  return withSessionLock(async () => {
+    if (generation !== request) return false;
+    try {
+      const auth = await get('/auth/session', { auth: false });
+      if (generation !== request) return false;
+      if (auth.authenticated) startSession(auth, { broadcast: false });
+      else endSession(null, { broadcast: false });
+      return auth.authenticated;
+    } catch { return false; }
+  });
 }
 
 function clearAccountData() {
@@ -65,57 +69,68 @@ function clearAccountData() {
   state.badgeCatalog = null;
 }
 
-/** Raspunsul de la /auth/login, /auth/register, /auth/password. */
-export function startSession(auth) {
+/** Doar metadatele sesiunii; identificatorul nu poate autentifica o cerere. */
+export function startSession(auth, { broadcast = true } = {}) {
+  if (!auth.sessionId || !auth.user) return;
+  const changed = state.sessionId !== auth.sessionId;
+  if (changed) { generation++; resetCsrf(); }
   if (state.user?.id !== auth.user?.id) clearAccountData();
-  state.token = auth.token;
-  state.expiresAt = Date.parse(auth.expiresAt) || Date.now() + 6 * 86400_000;
+  state.sessionId = auth.sessionId;
+  state.expiresAt = Date.parse(auth.expiresAt) || 0;
   state.user = auth.user;
-  persist();
-  emit('session', state.user);
+  removeLegacyCredential();
+  if (changed) {
+    emit('session', state.user);
+    if (broadcast) announceSession();
+  }
   emit('user', state.user);
 }
 
-export function endSession(reason) {
-  const had = !!state.token;
-  state.token = null;
+export function endSession(reason, { broadcast = true } = {}) {
+  const had = !!state.sessionId;
+  generation++;
+  resetCsrf();
+  state.sessionId = null;
   state.expiresAt = 0;
   state.user = null;
   clearAccountData();
-  persist();
+  removeLegacyCredential();
   if (had) emit('session', null, reason);
   emit('user', null);
   emit('cart', 0);
   emit('wishlist', state.wishlist);
   emit('unread', 0);
+  if (had && broadcast) announceSession();
   if (had && reason) emit('expired', reason);
 }
 
-export const isAuthed = () => !!state.token && state.expiresAt > Date.now();
+export const isAuthed = () => !!state.sessionId && state.expiresAt > Date.now();
 export const isAdmin = () => isAuthed() && state.user?.role === 'ADMIN';
 
+export async function syncSession() {
+  endSession(null, { broadcast: false });
+  emit('account-change');
+  await loadSession();
+  emit('account-change');
+  if (isAuthed()) refreshAll();
+}
+
 configureApi({
-  getToken: () => (isAuthed() ? state.token : null),
+  getSession: () => (isAuthed() ? state.sessionId : null),
   unauthorized: () => endSession('expired'),
+  changed: () => { syncSession(); },
+  authenticated: startSession,
+  loggedOut: () => endSession(),
 });
 
-// Sincronizare intre tab-uri: login/logout intr-un tab se reflecta in celelalte
-window.addEventListener('storage', (e) => {
-  if (e.key !== TOKEN_KEY) return;
-  const before = state.token;
-  if (!loadSession()) {
-    if (before) {
-      endSession();
-      emit('account-change');
-    }
-    return;
-  }
-  if (state.token !== before) {
-    emit('session', state.user);
-    emit('user', state.user);
-    emit('account-change');
-    refreshAll();
-  }
+function receiveSignal(value) {
+  if (value && value === lastSignal) return;
+  lastSignal = value;
+  syncSession();
+}
+channel?.addEventListener('message', (event) => receiveSignal(event.data));
+window.addEventListener('storage', (event) => {
+  if (event.key === CHANGE_KEY) receiveSignal(event.newValue);
 });
 
 // ------------------------------------------------------------------ profil si sold
@@ -123,7 +138,7 @@ window.addEventListener('storage', (e) => {
 export function setUser(user) {
   if (!user) return;
   state.user = { ...state.user, ...user };
-  persist();
+
   emit('user', state.user);
 }
 
@@ -131,17 +146,17 @@ export function setBalance(n) {
   if (!state.user || typeof n !== 'number') return;
   const changed = state.user.activityPoints !== n;
   state.user = { ...state.user, activityPoints: n };
-  persist();
+
   emit('user', state.user);
   if (changed) emit('balance', n);
 }
 
 export async function refreshUser() {
   if (!isAuthed()) return null;
-  const token = state.token;
+  const token = state.sessionId;
   try {
     const [me, stats] = await Promise.all([get('/user/me'), get('/user/stats')]);
-    if (state.token !== token) return null;
+    if (state.sessionId !== token) return null;
     state.tier = stats?.tier || null;
     setUser(me);
     emit('tier', state.tier);
@@ -153,10 +168,10 @@ export async function refreshUser() {
 
 export async function refreshCart() {
   if (!isAuthed()) return;
-  const token = state.token;
+  const token = state.sessionId;
   try {
     const cart = await get('/cart');
-    if (state.token === token) setCartCount(cart?.itemCount || 0);
+    if (state.sessionId === token) setCartCount(cart?.itemCount || 0);
   } catch { /* indicatorul cosului nu e critic */ }
 }
 
@@ -167,10 +182,10 @@ export function setCartCount(n) {
 
 export async function refreshWishlist() {
   if (!isAuthed()) return;
-  const token = state.token;
+  const token = state.sessionId;
   try {
     const ids = await get('/wishlist/ids');
-    if (state.token !== token) return;
+    if (state.sessionId !== token) return;
     state.wishlist = new Set(Array.isArray(ids) ? ids : []);
     emit('wishlist', state.wishlist);
   } catch { /* ignorat */ }
@@ -178,10 +193,10 @@ export async function refreshWishlist() {
 
 export async function refreshUnread() {
   if (!isAuthed()) return;
-  const token = state.token;
+  const token = state.sessionId;
   try {
     const r = await get('/notifications/unread-count');
-    if (state.token === token) setUnread(r?.unread || 0);
+    if (state.sessionId === token) setUnread(r?.unread || 0);
   } catch { /* ignorat */ }
 }
 
@@ -199,11 +214,11 @@ export function refreshAll() {
 export async function badgeCatalog() {
   if (state.badgeCatalog) return state.badgeCatalog;
   if (!isAuthed()) return new Map();
-  const token = state.token;
+  const token = state.sessionId;
   try {
     const r = await get('/gamification/badges');
     const badges = new Map((r?.badges || []).map((b) => [b.code, b]));
-    if (state.token === token) state.badgeCatalog = badges;
+    if (state.sessionId === token) state.badgeCatalog = badges;
     return badges;
   } catch {
     return new Map();

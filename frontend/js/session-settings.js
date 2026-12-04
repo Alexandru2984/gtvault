@@ -11,9 +11,9 @@ export async function sessionSettings(root, { signal, alive }) {
 
   async function refresh() {
     const request = ++generation;
-    const token = state.token;
+    const token = state.sessionId;
     const data = await get('/auth/sessions', { signal });
-    if (disposed || !alive() || request !== generation || state.token !== token) return;
+    if (disposed || !alive() || request !== generation || state.sessionId !== token) return;
     mount(root, html`<h2 class="card-title">${icon('shield')} Sesiuni active</h2>
       <p class="small muted">Maximum ${data.max} autentificări simultane. O autentificare nouă închide cea mai veche sesiune dacă ai atins limita. Dispozitivul este estimat din browser.</p>
       <div class="stack">${join(data.items || [], (s) => html`<article class="stack stack-sm">

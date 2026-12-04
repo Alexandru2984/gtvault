@@ -11,8 +11,8 @@ import { notificationSettings } from '../notification-settings.js';
 export default async function notifications({ root, query, signal, alive }) {
   setMeta({ title: 'Notificări', noindex: true });
   mount(root, skeletonPage());
-  const token = state.token;
-  const active = () => alive() && state.token === token;
+  const token = state.sessionId;
+  const active = () => alive() && state.sessionId === token;
   let data;
   async function load() {
     data = await get('/notifications?limit=50', { signal });

@@ -6,11 +6,11 @@ import { apAmount, progress } from './components.js';
 import { busy, confirmDialog, handleError, toastOk } from './ui.js';
 
 export async function savingGoal(root, { signal, alive }) {
-  const token = state.token;
+  const token = state.sessionId;
   let disposed = false;
   let generation = 0;
   let lastBalance = state.user?.activityPoints;
-  const active = () => !disposed && alive() && state.token === token;
+  const active = () => !disposed && alive() && state.sessionId === token;
 
   async function load() {
     if (!active()) return;

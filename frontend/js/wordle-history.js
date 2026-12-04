@@ -9,14 +9,14 @@ import { SITE } from './seo.js';
 const LABELS = { HIT: 'poziție corectă', NEAR: 'în cuvânt, altă poziție', MISS: 'nu apare', UNKNOWN: 'marcaj indisponibil' };
 
 export async function wordleHistory(root, { signal, alive }) {
-  const token = state.token;
+  const token = state.sessionId;
   let disposed = false;
   let generation = 0;
   let page = 0;
   let filter = 'ALL';
   let data = { items: [], totalItems: 0, totalPages: 0 };
   const dialogs = new Set();
-  const active = () => !disposed && alive() && state.token === token;
+  const active = () => !disposed && alive() && state.sessionId === token;
 
   function header() {
     return html`<div class="row-between"><div><h2>Istoricul meu Wordle</h2><p class="small muted">Rundele tale încheiate, cu grilele și scorurile păstrate.</p></div>

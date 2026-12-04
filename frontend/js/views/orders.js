@@ -12,11 +12,11 @@ const choice = (value, allowed, fallback) => allowed.includes(String(value || ''
 
 export default async function orders({ root, query = {}, signal, alive }) {
   setMeta({ title: 'Comenzile mele', noindex: true });
-  const token = state.token;
+  const token = state.sessionId;
   let disposed = false;
   let generation = 0;
   let controller = null;
-  const active = () => !disposed && alive() && state.token === token;
+  const active = () => !disposed && alive() && state.sessionId === token;
   let filters = {
     q: String(query.q || '').slice(0, 80),
     status: choice(query.status, ['ALL', ...Object.keys(ORDER_STATUS)], 'ALL'),

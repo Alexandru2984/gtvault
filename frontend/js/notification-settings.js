@@ -14,10 +14,10 @@ const OPTIONS = [
 export async function notificationSettings(root, { signal, alive, open = false }) {
   let disposed = false;
   async function load() {
-    const token = state.token;
+    const token = state.sessionId;
     try {
       const data = await get('/notifications/preferences', { signal });
-      if (disposed || !alive() || state.token !== token) return;
+      if (disposed || !alive() || state.sessionId !== token) return;
       mount(root, html`<details class="card card-pad notification-options" ${open ? 'open' : ''}>
         <summary>Preferințe de notificare</summary>
         <form class="stack mt-2" data-notification-preferences>
@@ -45,7 +45,7 @@ export async function notificationSettings(root, { signal, alive, open = false }
       e.preventDefault();
       const fieldset = qs('fieldset', form);
       if (fieldset.disabled) return;
-      const token = state.token;
+      const token = state.sessionId;
       const preferences = Object.fromEntries(OPTIONS.map(([key]) => [key, form.elements[key].checked]));
       const status = qs('[data-preferences-status]', form);
       status.hidden = true;
@@ -53,10 +53,10 @@ export async function notificationSettings(root, { signal, alive, open = false }
       await busy(qs('[type=submit]', form), async () => {
         try {
           await put('/notifications/preferences', preferences);
-          if (disposed || !alive() || state.token !== token) return;
+          if (disposed || !alive() || state.sessionId !== token) return;
           status.textContent = 'Preferințele au fost salvate.';
           status.hidden = false;
-        } catch (err) { if (!disposed && alive() && state.token === token) handleError(err); }
+        } catch (err) { if (!disposed && alive() && state.sessionId === token) handleError(err); }
         finally { fieldset.disabled = false; }
       });
     }),

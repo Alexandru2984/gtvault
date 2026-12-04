@@ -12,9 +12,9 @@ import { repeatOrder } from '../order-repeat.js';
 const STEP_ICON = { PLACED: 'clock', PROCESSING: 'package', SHIPPED: 'truck', DELIVERED: 'check', FULFILLED: 'check', CANCELLED: 'x' };
 
 export default async function order({ root, params, query, signal, alive }) {
-  const token = state.token;
+  const token = state.sessionId;
   let disposed = false;
-  const active = () => !disposed && alive() && state.token === token;
+  const active = () => !disposed && alive() && state.sessionId === token;
   const dialogs = new Set();
   setMeta({ title: `Comanda ${params.id}`, noindex: true });
   mount(root, skeletonPage());

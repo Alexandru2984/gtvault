@@ -6,7 +6,7 @@ import { apAmount } from './components.js';
 import { busy, handleError, modal } from './ui.js';
 
 export async function quizNotebook(root, { signal, alive }) {
-  const token = state.token;
+  const token = state.sessionId;
   let disposed = false;
   let generation = 0;
   let page = 0;
@@ -14,7 +14,7 @@ export async function quizNotebook(root, { signal, alive }) {
   let category = '';
   let data = { items: [], summary: { categories: [], answered: 0, correct: 0, rewardPoints: 0 } };
   const dialogs = new Set();
-  const active = () => !disposed && alive() && state.token === token;
+  const active = () => !disposed && alive() && state.sessionId === token;
 
   function header() {
     return html`<div><h2>Caietul meu de quiz</h2><p class="small muted">Revezi explicațiile și exersează întrebările rezolvate. Recapitularea nu acordă AP.</p></div>

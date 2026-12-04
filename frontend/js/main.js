@@ -4,7 +4,7 @@ import { icon, coin } from './icons.js';
 import { post, get, enc, isAbort } from './api.js';
 import { addToCart, toggleWish, setSavingGoal, logout } from './actions.js';
 import {
-  state, on as onStore, loadSession, isAuthed, isAdmin, refreshAll, refreshUser, refreshUnread,
+  state, on as onStore, loadSession, syncSession, isAuthed, isAdmin, refreshAll, refreshUser, refreshUnread,
   captureReferral, setUnread,
 } from './store.js';
 import { route, startRouter, configureRouter, navigate, currentRoute, reload, returnPath } from './router.js';
@@ -165,11 +165,11 @@ function renderUserMenu() {
 async function renderNotifMenu() {
   const menu = qs('#notif-menu');
   if (!menu || !isAuthed()) return;
-  const token = state.token;
+  const token = state.sessionId;
   mount(menu, html`<div class="menu-title"><strong>Notificări</strong></div><div class="card-pad"><div class="skel skel-line"></div><div class="skel skel-line mt-1"></div></div>`);
   try {
     const r = await get('/notifications?limit=8');
-    if (state.token !== token) return;
+    if (state.sessionId !== token) return;
     setUnread(r.unread);
     const items = r.items || [];
     mount(menu, html`
@@ -186,7 +186,7 @@ async function renderNotifMenu() {
         : html`<div class="card-pad center muted">Nu ai notificări încă. Joacă, comandă și primești vești aici. 🔔</div>`}
       <div class="menu-foot"><a href="/notificari">${icon('bell')} Toate notificările</a></div>`);
   } catch (err) {
-    if (state.token === token && !isAbort(err)) mount(menu, html`<div class="card-pad muted">Nu am putut încărca notificările.</div>`);
+    if (state.sessionId === token && !isAbort(err)) mount(menu, html`<div class="card-pad muted">Nu am putut încărca notificările.</div>`);
   }
 }
 
@@ -322,7 +322,9 @@ function startPolling() {
     if (document.visibilityState === 'visible' && isAuthed()) refreshUnread();
   }, 60_000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !isAuthed()) return;
+    if (document.visibilityState !== 'visible') return;
+    syncSession();
+    if (!isAuthed()) return;
     refreshUnread();
     if (Date.now() - lastRefresh > 60_000) {
       lastRefresh = Date.now();
@@ -334,14 +336,14 @@ function startPolling() {
 
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator) || (location.hostname === 'localhost' && !location.search.includes('sw=1'))) return;
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-  });
+  const register = () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
 }
 
-function init() {
+async function init() {
   captureReferral();
-  loadSession();
+  await loadSession();
   renderHeader();
   bindGlobal();
   bindStore();

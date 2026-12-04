@@ -21,9 +21,9 @@ const adminPath = (section, params) => `/admin${section === 'stats' ? '' : `/${s
 const adminApi = (section, id) => `/admin/${section}${id ? `/${enc(id)}` : ''}`;
 
 export default async function admin({ root, params, query, signal, alive }) {
-  const token = state.token;
+  const token = state.sessionId;
   let disposed = false;
-  const active = () => !disposed && alive() && state.token === token && isAdmin();
+  const active = () => !disposed && alive() && state.sessionId === token && isAdmin();
   const dialogs = new Set();
   function openDialog(options) {
     return modal({ ...options, onMount: (dlg, close) => {

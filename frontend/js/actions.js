@@ -16,11 +16,11 @@ export async function addToCart(btn, rewardId, quantity = 1) {
     return null;
   }
   if (btn?.getAttribute('aria-busy') === 'true') return null;
-  const token = state.token;
+  const token = state.sessionId;
   btn?.setAttribute('aria-busy', 'true');
   try {
     const cart = await post('/cart/items', { rewardId, quantity });
-    if (state.token !== token) return null;
+    if (state.sessionId !== token) return null;
     setCartCount(cart.itemCount);
     const line = (cart.lines || []).find((l) => l.rewardId === rewardId);
     toastOk(line ? `„${line.name}” e în coș (${line.quantity} buc.)` : 'Adăugat în coș.', {
@@ -42,12 +42,12 @@ export async function toggleWish(btn, rewardId) {
     return;
   }
   if (btn?.dataset.pending) return;
-  const token = state.token;
+  const token = state.sessionId;
   if (btn) btn.dataset.pending = '1';
   const wasOn = state.wishlist.has(rewardId);
   try {
     const r = wasOn ? await del(`/wishlist/${enc(rewardId)}`) : await put(`/wishlist/${enc(rewardId)}`);
-    if (state.token !== token) return;
+    if (state.sessionId !== token) return;
     if (r.wishlisted) state.wishlist.add(rewardId);
     else state.wishlist.delete(rewardId);
     for (const b of qsa(`[data-wish="${CSS.escape(rewardId)}"]`)) {
@@ -74,15 +74,15 @@ export async function setSavingGoal(btn, rewardId) {
     return;
   }
   if (btn?.getAttribute('aria-busy') === 'true') return;
-  const token = state.token;
+  const token = state.sessionId;
   btn?.setAttribute('aria-busy', 'true');
   try {
     await put('/user/saving-goal', { rewardId });
-    if (state.token !== token) return;
+    if (state.sessionId !== token) return;
     emit('goal:changed');
     refreshUnread();
     toastOk('Premiul a devenit obiectivul tău!', { icon: '🎯', action: { label: 'Vezi progresul', href: '/favorite' } });
-  } catch (err) { if (state.token === token) handleError(err); }
+  } catch (err) { if (state.sessionId === token) handleError(err); }
   finally { btn?.removeAttribute('aria-busy'); }
 }
 
@@ -91,7 +91,7 @@ let logoutPending = false;
 export async function logout() {
   if (logoutPending) return;
   logoutPending = true;
-  const token = state.token;
+  const token = state.sessionId;
   let revoked = false;
   try {
     if (token) await post('/auth/logout');
@@ -102,8 +102,12 @@ export async function logout() {
   } finally {
     logoutPending = false;
   }
-  if (state.token && state.token !== token) return;
+  if (state.sessionId && state.sessionId !== token) return;
+  if (!revoked) {
+    toast('Deconectarea nu a fost confirmată. Verifică conexiunea și încearcă din nou.', { type: 'error', timeout: 7000 });
+    return;
+  }
   endSession();
-  toast(revoked ? 'Te-ai deconectat. Pe curând! 👋' : 'Ai ieșit de pe acest dispozitiv. Revocarea pe server nu a fost confirmată.', { timeout: revoked ? 3500 : 7000 });
+  toast('Te-ai deconectat. Pe curând! 👋');
   navigate('/');
 }

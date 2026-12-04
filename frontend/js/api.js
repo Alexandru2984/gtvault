@@ -13,13 +13,49 @@ export class ApiError extends Error {
   }
 }
 
-let tokenProvider = () => null;
+let sessionProvider = () => null;
 let onUnauthorized = () => {};
+let onChanged = () => {};
+let onAuthenticated = () => {};
+let onLoggedOut = () => {};
+let csrfProvider = null;
+let csrfPending = null;
 const cartWrites = new Map();
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export function configureApi({ getToken, unauthorized }) {
-  tokenProvider = getToken;
+export function configureApi({ getSession, unauthorized, changed = () => {}, authenticated = () => {}, loggedOut = () => {}, csrf = null }) {
+  sessionProvider = getSession;
   onUnauthorized = unauthorized;
+  onChanged = changed;
+  onAuthenticated = authenticated;
+  onLoggedOut = loggedOut;
+  csrfProvider = csrf;
+  csrfPending = null;
+}
+
+// Cookie-urile sunt comune taburilor. Serializăm scrierile și tranzițiile de cont înainte de fetch.
+export function withSessionLock(action) {
+  return globalThis.navigator?.locks?.request ? navigator.locks.request('rewardhub-session', action) : action();
+}
+
+export function resetCsrf() { csrfPending = null; }
+
+function csrfToken() {
+  if (csrfProvider) return csrfProvider();
+  if (!csrfPending) {
+    const request = fetch(API_BASE + '/auth/csrf', {
+      headers: { Accept: 'application/json', 'X-Session-Transport': 'cookie' },
+      credentials: 'same-origin', cache: 'no-store', signal: withTimeout(),
+    }).then(async (res) => {
+      if (!res.ok) throw new ApiError(res.status, 'CSRF_UNAVAILABLE', 'Nu am putut verifica cererea. Reîncarcă pagina.');
+      const data = await res.json();
+      if (typeof data.token !== 'string' || !data.token) throw new ApiError(0, 'CSRF_UNAVAILABLE', 'Reîncarcă pagina.');
+      return data.token;
+    });
+    csrfPending = request;
+    request.catch(() => { if (csrfPending === request) csrfPending = null; });
+  }
+  return csrfPending;
 }
 
 function withTimeout(signal) {
@@ -44,58 +80,68 @@ const FALLBACK = {
  * pentru checkout se trimite Idempotency-Key.
  */
 export function api(path, options = {}) {
-  const token = options.auth === false ? null : tokenProvider();
+  const owner = sessionProvider();
   const method = options.method || 'GET';
   const pending = path === '/cart' || path === '/checkout/quote' || /^\/cart\/repeat-order\//.test(path)
-    ? [...cartWrites].filter(([, owner]) => owner === token).map(([request]) => request) : [];
-  const request = sendRequest(path, { ...options, method }, token, pending);
-  if (/^\/cart(?:\/|$)/.test(path) && !['GET', 'HEAD'].includes(method)) {
-    cartWrites.set(request, token);
+    ? [...cartWrites].filter(([, session]) => session === owner).map(([request]) => request) : [];
+  const send = () => sendRequest(path, { ...options, method }, owner, pending);
+  const request = SAFE_METHODS.has(method) ? send() : withSessionLock(send);
+  if (/^\/cart(?:\/|$)/.test(path) && !SAFE_METHODS.has(method)) {
+    cartWrites.set(request, owner);
     request.then(() => cartWrites.delete(request), () => cartWrites.delete(request));
   }
   return request;
 }
 
-async function sendRequest(path, { method, body, signal, idempotencyKey }, token, pending) {
+function requireOwner(owner, signal) {
+  if (signal?.aborted || sessionProvider() !== owner) throw new DOMException('Sesiunea sau pagina s-a schimbat.', 'AbortError');
+}
+
+async function sendRequest(path, { method, body, signal, idempotencyKey }, owner, pending) {
   await Promise.allSettled(pending);
-  const headers = { Accept: 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  requireOwner(owner, signal);
+  const headers = { Accept: 'application/json', 'X-Session-Transport': 'cookie' };
+  if (owner) headers['X-Session-ID'] = owner;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+  if (!SAFE_METHODS.has(method)) headers['X-XSRF-TOKEN'] = await csrfToken();
+  requireOwner(owner, signal);
 
   let res;
   try {
     res = await fetch(API_BASE + path, {
-      method,
-      headers,
+      method, headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: withTimeout(signal),
-      credentials: 'omit',
-      cache: 'no-store',
+      signal: withTimeout(signal), credentials: 'same-origin', cache: 'no-store',
     });
   } catch (err) {
     if (signal?.aborted) throw err;
     if (err?.name === 'TimeoutError') throw new ApiError(0, 'TIMEOUT', 'Serverul răspunde greu. Încearcă din nou.');
     throw new ApiError(0, 'NETWORK', FALLBACK[0]);
   }
-
   const type = res.headers.get('content-type') || '';
   let data = null;
   if (res.status !== 204) {
     if (type.includes('application/json')) {
       try { data = await res.json(); } catch { data = null; }
-    } else if (!res.ok) {
-      await res.text().catch(() => '');
-    } else {
-      data = await res.blob();
-    }
+    } else if (!res.ok) await res.text().catch(() => '');
+    else data = await res.blob();
   }
-
-  if (res.ok) return data;
-
+  requireOwner(owner, signal);
+  if (res.ok) {
+    if (data?.sessionId && /^\/auth\/(?:login|register|password|logout-all|mfa\/verify)$/.test(path)) {
+      csrfPending = null;
+      onAuthenticated(data);
+    } else if (path === '/auth/logout' || path === '/user/account/delete') {
+      csrfPending = null;
+      onLoggedOut();
+    }
+    return data;
+  }
   const code = data?.error || `HTTP_${res.status}`;
   const message = data?.message || FALLBACK[res.status] || (res.status >= 500 ? FALLBACK[500] : 'Cererea nu a putut fi procesată.');
-  if (res.status === 401 && token && tokenProvider() === token) onUnauthorized();
+  if (code === 'SESSION_CHANGED' || code === 'CSRF_INVALID') { csrfPending = null; onChanged(); }
+  else if (res.status === 401 && owner) onUnauthorized();
   throw new ApiError(res.status, code, message, data);
 }
 

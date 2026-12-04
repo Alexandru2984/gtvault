@@ -57,9 +57,9 @@ export async function productQuestions(root, { reward, signal, alive }) {
   };
 
   async function load(append = false) {
-    const token = state.token;
+    const token = state.sessionId;
     const d = await get(`/rewards/${enc(reward.id)}/questions?page=${st.page}&size=${PAGE_SIZE}`, { signal });
-    if (!live() || state.token !== token) return;
+    if (!live() || state.sessionId !== token) return;
     st.total = d.total || 0;
     st.limits = { ...DEFAULT_LIMITS, ...(d.limits || {}) };
     st.items = append ? mergeQuestions(st.items, d.items || []) : d.items || [];
@@ -184,9 +184,9 @@ export async function productQuestions(root, { reward, signal, alive }) {
     if (body.length < st.limits.questionMin) return showError(err, `Întrebarea trebuie să aibă cel puțin ${st.limits.questionMin} caractere.`);
     await busy(qs('[type=submit]', form), async () => {
       try {
-        const token = state.token;
+        const token = state.sessionId;
         await post(`/rewards/${enc(reward.id)}/questions`, { body });
-        if (!live() || state.token !== token) return;
+        if (!live() || state.sessionId !== token) return;
         qs('#qa-ask', form).value = '';
         toastOk('Întrebarea a fost publicată. Te anunțăm când primești un răspuns.', { icon: '💬' });
         st.page = 0;
@@ -213,9 +213,9 @@ export async function productQuestions(root, { reward, signal, alive }) {
     const questionId = form.dataset.question;
     await busy(qs('[type=submit]', form), async () => {
       try {
-        const token = state.token;
+        const token = state.sessionId;
         const created = await post(`/questions/${enc(questionId)}/answers`, { body });
-        if (!live() || state.token !== token) return;
+        if (!live() || state.sessionId !== token) return;
         const q = findQuestion(questionId);
         if (q) {
           q.answers = [...(q.answers || []), created];
@@ -238,9 +238,9 @@ export async function productQuestions(root, { reward, signal, alive }) {
     if (requireLogin()) return;
     await busy(b, async () => {
       try {
-        const token = state.token;
+        const token = state.sessionId;
         const res = await post(`/answers/${enc(b.dataset.qaHelpful)}/helpful`);
-        if (!live() || state.token !== token) return;
+        if (!live() || state.sessionId !== token) return;
         const found = findAnswer(b.dataset.qaHelpful);
         if (found) { found.a.votedHelpful = res.helpful; found.a.helpfulCount = res.helpfulCount; }
         render();
@@ -259,9 +259,9 @@ export async function productQuestions(root, { reward, signal, alive }) {
     if (!ok || !live()) return;
     await busy(b, async () => {
       try {
-        const token = state.token;
+        const token = state.sessionId;
         const res = await del(question ? `/questions/${enc(id)}` : `/answers/${enc(id)}`);
-        if (!live() || state.token !== token) return;
+        if (!live() || state.sessionId !== token) return;
         toastOk(res.message);
         st.page = 0;
         await load();

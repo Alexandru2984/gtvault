@@ -98,9 +98,9 @@ export async function twoFactorSettings(root, { signal, alive }) {
 
   async function refresh() {
     const request = ++generation;
-    const token = state.token;
+    const token = state.sessionId;
     const s = await get('/auth/mfa', { signal });
-    if (!live() || request !== generation || state.token !== token) return;
+    if (!live() || request !== generation || state.sessionId !== token) return;
     if (s.enabled) setup = null;
     const required = s.requiredForAdmin
       ? html`<p class="notice notice-warn small">${icon('alert')} Contul are rol de administrator: administrarea funcționează numai după activarea verificării în doi pași.</p>` : '';
@@ -161,9 +161,9 @@ export async function twoFactorSettings(root, { signal, alive }) {
       if (!password) return formError(form, 'Introdu parola curentă.');
       await busy(qs('[type=submit]', form), async () => {
         try {
-          const token = state.token;
+          const token = state.sessionId;
           const result = await post('/auth/mfa/setup', { password });
-          if (!live() || state.token !== token) return;
+          if (!live() || state.sessionId !== token) return;
           setup = result;
           await refresh();
           qs('#mfa-first', root)?.focus();
@@ -176,9 +176,9 @@ export async function twoFactorSettings(root, { signal, alive }) {
       if (!/^\d{6}$/.test(code)) return formError(form, 'Codul are 6 cifre.');
       await busy(qs('[type=submit]', form), async () => {
         try {
-          const token = state.token;
+          const token = state.sessionId;
           const r = await post('/auth/mfa/enable', { code });
-          if (!live() || state.token !== token) return;
+          if (!live() || state.sessionId !== token) return;
           setup = null;
           await showRecoveryCodes(r.recoveryCodes || [], { alive: live });
           if (!live()) return;
@@ -199,9 +199,9 @@ export async function twoFactorSettings(root, { signal, alive }) {
       if (!creds || !live()) return;
       await busy(b, async () => {
         try {
-          const token = state.token;
+          const token = state.sessionId;
           const r = await post('/auth/mfa/recovery-codes', creds);
-          if (!live() || state.token !== token) return;
+          if (!live() || state.sessionId !== token) return;
           await showRecoveryCodes(r.recoveryCodes || [], { alive: live });
           if (live()) await refresh();
         } catch (err) { if (live()) handleError(err); }
@@ -217,9 +217,9 @@ export async function twoFactorSettings(root, { signal, alive }) {
       if (!creds || !live()) return;
       await busy(b, async () => {
         try {
-          const token = state.token;
+          const token = state.sessionId;
           const r = await post('/auth/mfa/disable', creds);
-          if (!live() || state.token !== token) return;
+          if (!live() || state.sessionId !== token) return;
           toastOk(r.message);
           await refresh();
           root.dispatchEvent(new CustomEvent('mfa-changed', { bubbles: true }));

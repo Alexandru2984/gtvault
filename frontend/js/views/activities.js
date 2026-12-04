@@ -18,9 +18,9 @@ export default async function activities({ root, signal, alive }) {
     description: 'Câștigă AP zilnic: streak, quiz tehnic, răvașul programatorului, roata norocului, cufere misterioase și misiuni săptămânale.',
   });
   mount(root, skeletonPage());
-  const ownerToken = state.token;
+  const ownerToken = state.sessionId;
   let disposed = false;
-  const active = () => !disposed && alive() && state.token === ownerToken;
+  const active = () => !disposed && alive() && state.sessionId === ownerToken;
   const authed = isAuthed();
   const opt = { signal };
   let config;

@@ -7,7 +7,7 @@ import { HELP_DESCRIPTION, helpContent, helpSchema } from '../js/views/help.js';
 
 const catalogUrl = process.env.REWARDHUB_CATALOG_URL;
 if (!catalogUrl) throw new Error('Set REWARDHUB_CATALOG_URL to the catalog API for this release.');
-const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(20_000) });
+const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(20_000), headers: { 'X-Session-Transport': 'bearer' } });
 if (!response.ok) throw new Error(`Catalog unavailable (${response.status}).`);
 const catalog = await response.json();
 if (!Array.isArray(catalog.rewards)) throw new Error('Catalog response must contain rewards.');

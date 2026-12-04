@@ -16,7 +16,32 @@ await mkdir('test-results/browser', { recursive: true });
 // Toate contextele folosesc același IP. Păstrăm rata traficului automat sub limita nginx
 // de 20 cereri API/s, inclusiv pe runner-ele care execută mult mai repede decât un utilizator.
 let nextApiRequest = 0;
+async function fixtureSession(page) {
+  const cookie = (await page.context().cookies()).find((c) => c.name === 'rh-session');
+  assert.ok(cookie?.httpOnly, 'The browser credential must be HttpOnly');
+  const response = await page.context().request.fetch(origin + '/RewardHub/api/auth/session', { headers: { 'X-Session-Transport': 'cookie' } });
+  assert.equal(response.status(), 200);
+  const metadata = await response.json();
+  return JSON.stringify({ token: cookie.value, user: metadata.user, expiresAt: Date.parse(metadata.expiresAt) });
+}
+
+async function switchFixture(page, serialized) {
+  const context = page.context();
+  if (serialized) {
+    const auth = typeof serialized === 'string' ? JSON.parse(serialized) : serialized;
+    await context.addCookies([{ name: 'rh-session', value: auth.token, url: origin, httpOnly: true, sameSite: 'Strict' }]);
+  } else {
+    await context.clearCookies({ name: 'rh-session' });
+  }
+  await page.evaluate(() => localStorage.setItem('gt.auth-change', crypto.randomUUID()));
+}
+
 async function paceApi(context) {
+  // Apelurile API de pregătire rămân Bearer și nu folosesc cookie-ul implicit al browserului.
+  for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+    const original = context.request[method].bind(context.request);
+    context.request[method] = (url, options = {}) => original(url, { ...options, headers: { ...options.headers, 'X-Session-Transport': 'bearer' } });
+  }
   await context.route('**/RewardHub/api/**', async (route) => {
     const now = performance.now();
     const delay = Math.max(0, nextApiRequest - now);
@@ -67,7 +92,7 @@ async function freshTotp(secret) {
 async function apiCall(path, { body, token } = {}) {
   const response = await fetch(origin + '/RewardHub/api' + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Session-Transport': 'bearer', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body ?? {}),
   });
   const data = await response.json();
@@ -187,6 +212,8 @@ try {
   await page.getByRole('link', { name: 'Template CV', exact: true }).click();
   await page.getByRole('heading', { name: 'Template CV', level: 1 }).waitFor();
 
+  assert.equal(await page.evaluate(() => localStorage.getItem('gt.session')), null);
+  assert.ok(!(await page.evaluate(() => document.cookie)).includes('rh-session='));
   const initialProduct = await context.request.get(origin + '/produs/rew-templatecv');
   assert.equal(initialProduct.status(), 200);
   const initialHtml = await initialProduct.text();
@@ -211,14 +238,31 @@ try {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Parolă', { exact: true }).fill('Parola-Release-123');
   await page.getByRole('checkbox').check();
+  const registered = page.waitForResponse((response) => response.url().endsWith('/auth/register'));
   await page.getByRole('button', { name: /Creează contul/ }).click();
+  const webAuth = await (await registered).json();
+  assert.equal(webAuth.token, undefined);
+  assert.ok(webAuth.sessionId);
   await page.waitForURL(origin + '/produs/rew-templatecv');
   await page.getByRole('button', { name: 'Mai târziu' }).click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('gt.session')), null);
+  assert.ok(!(await page.evaluate(() => document.cookie)).includes('rh-session='));
+  const rejected = await page.evaluate(async (id) => {
+    const response = await fetch('/RewardHub/api/user/profile', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Session-Transport': 'cookie', 'X-Session-ID': id },
+      body: JSON.stringify({ name: 'CSRF must not change this name' }),
+    });
+    return { status: response.status, error: (await response.json()).error };
+  }, webAuth.sessionId);
+  assert.equal(rejected.status, 403);
+  assert.equal(rejected.error, 'CSRF_INVALID');
   await page.locator('[data-wish]').first().click();
   await page.waitForFunction(() => document.querySelector('[data-wish]')?.getAttribute('aria-pressed') === 'true');
   const goalSaved = page.waitForResponse((r) => r.url().endsWith('/user/saving-goal') && r.request().method() === 'PUT');
   await page.locator('[data-goal-set]').click();
-  assert.equal((await goalSaved).status(), 200);
+  const goalResponse = await goalSaved;
+  assert.equal(goalResponse.status(), 200, await goalResponse.text());
   await page.locator('.site-footer a[href="/favorite"]').click();
   await page.locator('.saving-goal h3').filter({ hasText: 'Template CV' }).waitFor();
   await page.locator('[data-goal-status="READY"]').waitFor();
@@ -373,7 +417,7 @@ try {
       }
       await page.setViewportSize({ width: 390, height: 844 });
       await page.screenshot({ path: 'test-results/browser/wordle-history-mobile.png', fullPage: true });
-      const originalSession = await page.evaluate(() => localStorage.getItem('gt.session'));
+      const originalSession = await fixtureSession(page);
       const adminChallengeResponse = await context.request.post(origin + '/RewardHub/api/auth/login', {
         data: { email: 'admin@rewardhub.test', password: 'Parola-Release-123' },
       });
@@ -389,12 +433,10 @@ try {
       alternateSession = JSON.stringify({ token: adminAuth.token, expiresAt: Date.parse(adminAuth.expiresAt), user: adminAuth.user });
       const actor = await context.newPage();
       await actor.goto(origin + '/offline.html');
-      await actor.evaluate((auth) => localStorage.setItem('gt.session', JSON.stringify({
-        token: auth.token, expiresAt: Date.parse(auth.expiresAt), user: auth.user,
-      })), adminAuth);
+      await switchFixture(actor, adminAuth);
       await history.getByText('Nu ai încă runde încheiate.', { exact: false }).waitFor();
       assert.equal(await page.getByRole('dialog').count(), 0, 'account switch closes private replay dialogs');
-      await actor.evaluate((session) => localStorage.setItem('gt.session', session), originalSession);
+      await switchFixture(actor, originalSession);
       await history.locator('[data-wordle-replay]').waitFor();
       await actor.close();
       await page.reload();
@@ -403,7 +445,7 @@ try {
     if (route === '/activitati') {
       const notebook = page.locator('.quiz-notebook');
       await notebook.getByText('Caietul este gol.', { exact: false }).waitFor();
-      const originalSession = await page.evaluate(() => localStorage.getItem('gt.session'));
+      const originalSession = await fixtureSession(page);
       const actor = await context.newPage();
       await actor.goto(origin + '/offline.html');
       // Serverul salvează răspunsul primului cont. Întârziem numai livrarea răspunsului,
@@ -421,12 +463,12 @@ try {
       });
       await page.locator('#quiz [data-answer="0"]').click();
       const quizResult = await submittedReady;
-      await actor.evaluate((session) => localStorage.setItem('gt.session', session), alternateSession);
+      await switchFixture(actor, alternateSession);
       await notebook.getByText('Caietul este gol.', { exact: false }).waitFor();
       releaseSubmit();
       await page.unroute('**/RewardHub/api/gamification/quiz/submit');
       assert.equal(await notebook.locator('[data-quiz-review]').count(), 0);
-      await actor.evaluate((session) => localStorage.setItem('gt.session', session), originalSession);
+      await switchFixture(actor, originalSession);
       await notebook.locator('[data-quiz-review]').waitFor();
       assert.equal(await page.locator('#quiz [data-answer="0"][aria-pressed="true"]').count(), 1);
       await page.getByLabel('Rezultatul la quiz', { exact: true }).selectOption(quizResult.isCorrect ? 'WRONG' : 'CORRECT');
@@ -459,10 +501,10 @@ try {
       }
       await page.setViewportSize({ width: 390, height: 844 });
       await page.screenshot({ path: 'test-results/browser/quiz-recap-mobile.png' });
-      await actor.evaluate((session) => localStorage.setItem('gt.session', session), alternateSession);
+      await switchFixture(actor, alternateSession);
       await notebook.getByText('Caietul este gol.', { exact: false }).waitFor();
       assert.equal(await page.getByRole('dialog').count(), 0, 'account switch closes private quiz details');
-      await actor.evaluate((session) => localStorage.setItem('gt.session', session), originalSession);
+      await switchFixture(actor, originalSession);
       await notebook.locator('[data-quiz-review]').waitFor();
       await actor.close();
       await page.reload();
@@ -548,16 +590,16 @@ try {
   await page.locator('.order-card').waitFor();
   await releaseOldSearch();
   assert.equal(await page.locator('.order-card').count(), 1);
-  const originalOrderSession = await page.evaluate(() => localStorage.getItem('gt.session'));
+  const originalOrderSession = await fixtureSession(page);
   const releaseOldAccount = await delayedHistory(orderId);
   const orderActor = await context.newPage();
   await orderActor.goto(origin + '/offline.html');
-  await orderActor.evaluate((session) => localStorage.setItem('gt.session', session), alternateSession);
+  await switchFixture(orderActor, alternateSession);
   await page.getByRole('heading', { name: 'Nicio comandă nu corespunde filtrelor', exact: true }).waitFor();
   await releaseOldAccount();
   assert.equal(await page.locator('.order-card').count(), 0);
   assert.ok(!(await orderResults.textContent()).includes(orderId));
-  await orderActor.evaluate((session) => localStorage.setItem('gt.session', session), originalOrderSession);
+  await switchFixture(orderActor, originalOrderSession);
   await page.locator('.order-card').waitFor();
   await orderActor.close();
   await page.locator('form [data-orders-reset]').click();
@@ -601,11 +643,11 @@ try {
   page.on('request', watchCancellation);
   await page.getByRole('button', { name: 'Anulează comanda', exact: true }).click();
   await page.getByRole('dialog').getByRole('heading', { name: 'Anulezi comanda?', exact: true }).waitFor();
-  await cancelActor.evaluate((session) => localStorage.setItem('gt.session', session), alternateSession);
+  await switchFixture(cancelActor, alternateSession);
   await page.getByRole('heading', { name: 'Comanda nu a fost găsită', exact: true }).waitFor();
   assert.equal(await page.getByRole('dialog').count(), 0, 'account switch dismisses order confirmation');
   assert.equal(cancelRequests, 0);
-  await cancelActor.evaluate((session) => localStorage.setItem('gt.session', session), originalOrderSession);
+  await switchFixture(cancelActor, originalOrderSession);
   await page.getByRole('button', { name: 'Anulează comanda', exact: true }).waitFor();
   let cancelled, releaseCancellation, cancellationDelivered;
   const cancellationReady = new Promise((resolve) => { cancelled = resolve; });
@@ -623,7 +665,7 @@ try {
   await page.getByRole('button', { name: 'Anulează comanda', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Da, anulează', exact: true }).click();
   assert.equal((await cancellationReady).status, 'CANCELLED');
-  await cancelActor.evaluate((session) => localStorage.setItem('gt.session', session), alternateSession);
+  await switchFixture(cancelActor, alternateSession);
   await page.getByRole('heading', { name: 'Comanda nu a fost găsită', exact: true }).waitFor();
   releaseCancellation();
   await cancellationDone;
@@ -632,7 +674,7 @@ try {
   assert.equal(await page.getByRole('heading', { name: 'Comanda nu a fost găsită', exact: true }).count(), 1);
   assert.equal(cancelRequests, 1, 'only the confirmed request was sent');
   page.off('request', watchCancellation);
-  await cancelActor.evaluate((session) => localStorage.setItem('gt.session', session), originalOrderSession);
+  await switchFixture(cancelActor, originalOrderSession);
   await page.getByRole('heading', { name: physical.order.id, exact: true }).waitFor();
   assert.equal(await page.locator('[data-cancel]').count(), 0);
   const refunded = await context.request.get(origin + '/RewardHub/api/user/me', { headers: ownerHeaders });
@@ -641,11 +683,11 @@ try {
   const repeatPath = `/cart/repeat-order/${physical.order.id}`;
   await page.locator('[data-repeat]').click();
   await page.getByRole('dialog').getByRole('heading', { name: 'Adaugă din nou în coș', exact: true }).waitFor();
-  await cancelActor.evaluate((session) => localStorage.setItem('gt.session', session), alternateSession);
+  await switchFixture(cancelActor, alternateSession);
   await page.getByRole('heading', { name: 'Comanda nu a fost găsită', exact: true }).waitFor();
   assert.equal(await page.getByRole('dialog').count(), 0, 'account switch closes the repeat preview');
   assert.equal((await (await context.request.get(origin + '/RewardHub/api/cart', { headers: ownerHeaders })).json()).lines.length, 0);
-  await cancelActor.evaluate((session) => localStorage.setItem('gt.session', session), originalOrderSession);
+  await switchFixture(cancelActor, originalOrderSession);
   await page.locator('[data-repeat]').waitFor();
   const planRequest = page.waitForResponse((response) => response.url().endsWith(repeatPath) && response.request().method() === 'GET');
   await page.locator('[data-repeat]').click();
@@ -715,7 +757,7 @@ try {
   await claim.click();
   await page.waitForFunction(() => !document.querySelector('[data-claim]') || document.querySelector('[data-claim]').disabled);
 
-  const sessionToken = await page.evaluate(() => JSON.parse(localStorage.getItem('gt.session')).token);
+  const sessionToken = JSON.parse(await fixtureSession(page)).token;
   const secondLogin = await context.request.post(origin + '/RewardHub/api/auth/login', {
     data: { email, password: 'Parola-Release-123' },
   });
@@ -877,7 +919,7 @@ try {
   const catalogProduct = await createdProductResponse.json();
   const catalogId = catalogProduct.id;
   await admin.locator('[data-catalog-stock]').waitFor();
-  const catalogSession = await admin.evaluate(() => localStorage.getItem('gt.session'));
+  const catalogSession = await fixtureSession(admin);
   const catalogHeaders = { Authorization: `Bearer ${JSON.parse(catalogSession).token}` };
   assert.equal((await context.request.get(origin + `/RewardHub/api/rewards/${catalogId}`)).status(), 404);
   async function saveCatalogProduct() {
@@ -948,15 +990,15 @@ try {
   await catalogStock.getByLabel('Motiv ajustare', { exact: true }).fill('Cerere care nu trebuie trimisă');
   await catalogStock.getByRole('button', { name: 'Ajustează stocul', exact: true }).click();
   await admin.getByRole('dialog').getByRole('heading', { name: 'Confirmi ajustarea stocului?', exact: true }).waitFor();
-  const ordinaryCatalogSession = await page.evaluate(() => localStorage.getItem('gt.session'));
+  const ordinaryCatalogSession = await fixtureSession(page);
   const catalogActor = await adminContext.newPage();
   await catalogActor.goto(origin + '/offline.html');
-  await catalogActor.evaluate((session) => localStorage.setItem('gt.session', session), ordinaryCatalogSession);
+  await switchFixture(catalogActor, ordinaryCatalogSession);
   await admin.waitForURL(origin + '/profil');
   assert.equal(await admin.getByRole('dialog').count(), 0);
   assert.ok(!(await admin.locator('#main').textContent()).includes('Ciornă administrativă nesalvată'));
   assert.equal((await (await adminContext.request.get(origin + `/RewardHub/api/admin/rewards/${catalogId}`, { headers: catalogHeaders })).json()).product.stockCount, 4);
-  await catalogActor.evaluate((session) => localStorage.setItem('gt.session', session), catalogSession);
+  await switchFixture(catalogActor, catalogSession);
   await catalogActor.close();
   await admin.goto(origin + '/admin/rewards');
   await admin.getByRole('searchbox', { name: 'Caută produse', exact: true }).fill('Produs Browser Catalog');
@@ -1005,13 +1047,13 @@ try {
   await admin.getByRole('dialog').getByRole('heading', { name: 'Anulezi oferta programată?', exact: true }).waitFor();
   const promotionActor = await adminContext.newPage();
   await promotionActor.goto(origin + '/offline.html');
-  await promotionActor.evaluate((session) => localStorage.setItem('gt.session', session), ordinaryCatalogSession);
+  await switchFixture(promotionActor, ordinaryCatalogSession);
   await admin.waitForURL(origin + '/profil');
   assert.equal(await admin.getByRole('dialog').count(), 0);
   assert.equal(await admin.locator('.admin').count(), 0);
   const retainedOffers = await (await adminContext.request.get(origin + '/RewardHub/api/admin/flash-deals', { headers: catalogHeaders })).json();
   assert.ok(retainedOffers.some((row) => row.id === scheduledOffer.id));
-  await promotionActor.evaluate((session) => localStorage.setItem('gt.session', session), catalogSession);
+  await switchFixture(promotionActor, catalogSession);
   await promotionActor.close();
   await admin.goto(origin + '/admin/deals');
   await admin.locator(`[data-end-deal="${scheduledOffer.id}"]`).click();
@@ -1105,11 +1147,11 @@ try {
   assert.equal(await promotionForm.getByLabel('Descriere internă', { exact: true }).inputValue(), 'Ciornă promo privată care trebuie eliminată');
   const promoActor = await adminContext.newPage();
   await promoActor.goto(origin + '/offline.html');
-  await promoActor.evaluate((session) => localStorage.setItem('gt.session', session), ordinaryCatalogSession);
+  await switchFixture(promoActor, ordinaryCatalogSession);
   await admin.waitForURL(origin + '/profil');
   assert.equal(await admin.locator('.admin').count(), 0);
   assert.ok(!(await admin.locator('#main').textContent()).includes('Ciornă promo privată care trebuie eliminată'));
-  await promoActor.evaluate((session) => localStorage.setItem('gt.session', session), catalogSession);
+  await switchFixture(promoActor, catalogSession);
   await promoActor.close();
 
   await page.goto(origin + '/magazin');
@@ -1135,13 +1177,26 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: 'Deconectează', exact: true }).click();
   const rotatedResponse = await rotated;
   assert.equal(rotatedResponse.status(), 200);
-  const rotatedToken = (await rotatedResponse.json()).token;
+  const rotatedAuth = await rotatedResponse.json();
+  assert.equal(rotatedAuth.token, undefined);
+  const rotatedToken = JSON.parse(await fixtureSession(page)).token;
   assert.notEqual(rotatedToken, sessionToken);
-  await page.waitForFunction((token) => JSON.parse(localStorage.getItem('gt.session')).token === token, rotatedToken);
+  await page.waitForFunction(() => localStorage.getItem('gt.session') === null);
+  assert.ok(rotatedAuth.sessionId);
   assert.equal((await context.request.get(origin + '/RewardHub/api/user/me', {
     headers: { Authorization: `Bearer ${sessionToken}` },
   })).status(), 401);
   await page.getByRole('button', { name: 'Meniul contului', exact: true }).click();
+  const failLogout = (route) => route.abort('connectionfailed');
+  await page.route('**/RewardHub/api/auth/logout', failLogout);
+  await page.locator('[data-logout]').click();
+  await page.getByText('Deconectarea nu a fost confirmată. Verifică conexiunea și încearcă din nou.', { exact: true }).waitFor();
+  assert.equal(JSON.parse(await fixtureSession(page)).token, rotatedToken);
+  assert.equal(await page.getByRole('button', { name: 'Meniul contului', exact: true }).count(), 1);
+  await page.unroute('**/RewardHub/api/auth/logout', failLogout);
+  if (!(await page.locator('[data-logout]').isVisible())) {
+    await page.getByRole('button', { name: 'Meniul contului', exact: true }).click();
+  }
   const loggedOut = page.waitForResponse((r) => r.url().endsWith('/auth/logout'));
   await page.locator('[data-logout]').click();
   assert.equal((await loggedOut).status(), 200);
@@ -1157,9 +1212,7 @@ try {
   const mfaEmail = email;
   const mfaRegistration = await apiCall('/auth/login', { body: { email: mfaEmail, password: 'Parola-Release-123' } });
   await mfaPage.goto(origin + '/offline.html');
-  await mfaPage.evaluate((auth) => localStorage.setItem('gt.session', JSON.stringify({
-    token: auth.token, expiresAt: Date.parse(auth.expiresAt), user: auth.user,
-  })), mfaRegistration);
+  await switchFixture(mfaPage, mfaRegistration);
   await mfaPage.goto(origin + '/profil?tab=setari');
   const mfaPanel = mfaPage.locator('[data-mfa-panel]');
   await mfaPanel.getByLabel('Confirmă parola').fill('Parola-Release-123');
@@ -1180,7 +1233,7 @@ try {
   await codesDialog.getByRole('button', { name: 'Gata' }).click();
   await mfaPanel.getByText('Activă', { exact: true }).waitFor();
   await mfaPanel.getByText('10 coduri de recuperare disponibile', { exact: false }).waitFor();
-  await mfaPage.evaluate(() => localStorage.removeItem('gt.session'));
+  await switchFixture(mfaPage, null);
   await mfaPage.goto(origin + '/autentificare');
   await mfaPage.getByLabel('Email').fill(mfaEmail);
   await mfaPage.getByLabel('Parolă', { exact: true }).fill('Parola-Release-123');

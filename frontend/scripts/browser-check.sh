@@ -43,7 +43,7 @@ preview_api_port=$(free_port)
 preview_site_port=$(free_port)
 cp target/gt-shop-3.0.0.jar "$preview_dir/backend.jar"
 
-SERVER_PORT="$preview_api_port" \
+SERVER_PORT="$preview_api_port" SESSION_COOKIE_SECURE=false \
 DATABASE_URL="jdbc:postgresql://$preview_database/rewardhub_test" \
 DATABASE_USER=rewardhub_test DATABASE_PASSWORD=isolated-browser-app \
 JWT_SECRET="$(openssl rand -hex 32)" \

@@ -7,7 +7,7 @@ test('cart reads wait for in-flight writes from the same session', async () => {
   const methods = [];
   let completeWrite;
   const write = new Promise((resolve) => { completeWrite = resolve; });
-  configureApi({ getToken: () => 'cart-test-token', unauthorized: () => {} });
+  configureApi({ getSession: () => 'cart-test-session', csrf: () => Promise.resolve('test-csrf'), unauthorized: () => {} });
   globalThis.fetch = async (url, options) => {
     methods.push(options.method);
     if (options.method === 'POST') await write;
@@ -36,7 +36,7 @@ test('repeating an order waits for older cart writes and later reads wait for th
   let finishFirst, finishRepeat;
   const firstGate = new Promise((resolve) => { finishFirst = resolve; });
   const repeatGate = new Promise((resolve) => { finishRepeat = resolve; });
-  configureApi({ getToken: () => 'cart-test-token', unauthorized: () => {} });
+  configureApi({ getSession: () => 'cart-test-session', csrf: () => Promise.resolve('test-csrf'), unauthorized: () => {} });
   globalThis.fetch = async (url, options) => {
     calls.push(`${options.method} ${url}`);
     if (url.endsWith('/cart/items')) await firstGate;
@@ -62,4 +62,33 @@ test('repeating an order waits for older cart writes and later reads wait for th
     await Promise.allSettled(pending);
     globalThis.fetch = originalFetch;
   }
+});
+
+test('a queued cart mutation is cancelled when the cookie session changes', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let owner = 'first-session';
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  configureApi({ getSession: () => owner, csrf: () => Promise.resolve('csrf'), unauthorized: () => {} });
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    if (calls.length === 1) await gate;
+    return Response.json({});
+  };
+  try {
+    const first = post('/cart/items', {});
+    const queued = post('/cart/items', {});
+    // Attach rejection handlers before changing the account.
+    const results = Promise.allSettled([first, queued]);
+    await new Promise((resolve) => setImmediate(resolve));
+    owner = 'second-session';
+    release();
+    assert.ok((await results).every((result) => result.status === 'rejected' && result.reason.name === 'AbortError'));
+    assert.equal(calls.length, 1, 'No queued write may reach the second account');
+    assert.equal(calls[0].options.credentials, 'same-origin');
+    assert.equal(calls[0].options.headers.Authorization, undefined);
+    assert.equal(calls[0].options.headers['X-Session-ID'], 'first-session');
+    assert.equal(calls[0].options.headers['X-XSRF-TOKEN'], 'csrf');
+  } finally { release(); globalThis.fetch = originalFetch; }
 });

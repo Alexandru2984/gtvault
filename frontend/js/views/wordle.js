@@ -18,8 +18,8 @@ export default async function wordle({ root, signal, alive }) {
     description: 'Ghicește cuvântul tech al zilei din 6 încercări: limbaje, unelte, concepte de programare. Câștigi AP în funcție de cât de repede îl găsești.',
   });
   mount(root, skeletonPage());
-  const token = state.token;
-  const active = () => alive() && state.token === token;
+  const token = state.sessionId;
+  const active = () => alive() && state.sessionId === token;
   let g;
   try {
     g = await get('/games/wordle', { signal });
