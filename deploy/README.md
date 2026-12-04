@@ -11,6 +11,14 @@ Directorul existent de backup păstrează un singur set pentru revenirea acestei
 
 Verificările publice Chromium au trecut fără scrieri API, iar health și SHA-256 sunt valide. Înainte de mentenanță, verifică mai întâi că sonda publică primește 200; Cloudflare poate respinge user-agentul implicit Python. Sonda folosită la această publicare a declarat `Mozilla/5.0 (compatible; RewardHubDeployment/1.0)`. După reload, confirmă trei răspunsuri 503 consecutive pe catalog înainte de oprirea aplicației. Nu dezactiva protecțiile Cloudflare pentru a valida publicarea.
 
+## Publicarea HttpOnly din 5 decembrie 2026
+
+Versiunea activă este `9986ddc`, în același director de release, cu schema V15. Nu s-au executat migrări și nu s-au rotit cheile JWT/MFA. Cele 37 de tabele au fost comparate integral după restaurarea izolată a dumpului și din nou după pornirea aplicației, înainte de reluarea scrierilor. Au rămas 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Setul unic din `/var/backups/gtshop` permite revenirea la `f18d611`.
+
+Verificările locale includ 271 de teste backend pe Java 25, cele 8 teste ale transportului după ajustarea filtrului, 12 teste frontend, 2 de tooling, lint, build, fluxurile Chromium complete, audit npm/OSV și Gitleaks. Remote-ul nu a fost modificat și CI nu a fost declanșat pentru aceste commituri. Verificarea publică a trecut 40 de combinații de pagină/lățime, cu zero scrieri API; cookie-ul CSRF și codurile 200/401/426 au fost confirmate.
+
+Reload-ul de redeschidere a lăsat prima sondă pe un worker care încă răspundea 503. Configurația normală era deja instalată; trei răspunsuri 200 consecutive și verificările de browser au confirmat redeschiderea. La actualizările viitoare confirmă și redeschiderea prin sonde repetate de citire, cu timp limitat. Nu reveni la un dump vechi după reluarea traficului pentru un răspuns tranzitoriu al sondei.
+
 ## Verificare izolată
 
 Sunt necesare Java 21 sau 25, Maven, Docker, Node 24, nginx, Python 3, curl și OpenSSL.
@@ -104,7 +112,7 @@ Logout-ul confirmat revocă sesiunea curentă în baza de date. Schimbarea parol
 
 ## Sesiuni browser HttpOnly
 
-Actualizarea din 5 decembrie este verificată local și pregătită pentru publicare. Nu adaugă migrări; schema rămâne V15. Backendul și frontendul trebuie înlocuite în aceeași fereastră de mentenanță. Păstrează cheile JWT/MFA și configurația bazei. Implicit, `SESSION_COOKIE_SECURE=true`; valoarea `false` este destinată exclusiv preview-ului HTTP izolat.
+Actualizarea din 5 decembrie este publicată ca `9986ddc` și verificată pe domeniul public. Nu adaugă migrări; schema rămâne V15. Backendul și frontendul trebuie înlocuite în aceeași fereastră de mentenanță. Păstrează cheile JWT/MFA și configurația bazei. Implicit, `SESSION_COOKIE_SECURE=true`; valoarea `false` este destinată exclusiv preview-ului HTTP izolat.
 
 Browserul folosește `__Host-rh-session` și `__Host-rh-csrf`, ambele HttpOnly/Secure/SameSite=Strict, fără Domain și cu Path=/. `GET /api/auth/session` reface starea în memorie, iar `GET /api/auth/csrf` furnizează tokenul mascat pentru `X-XSRF-TOKEN`. Clientul trimite `X-Session-Transport: cookie` și, când are sesiune, identificatorul public `X-Session-ID`. JWT-ul nu este expus în răspunsurile de autentificare pentru browser. Răspunsurile CSRF/session nu se cachează.
 

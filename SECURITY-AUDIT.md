@@ -4,7 +4,7 @@ Evaluare începută la 11 noiembrie 2026, actualizată la 5 decembrie 2026. Oper
 
 ## Sesiuni browser — 5 decembrie 2026
 
-SEC-07 este remediată în cod și verificată local; publicarea este pregătită. Browserul primește JWT-ul numai în `__Host-rh-session`, cu `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` și fără `Domain`. Loginul, înscrierea, confirmarea MFA și rotația parolei/sesiunii nu returnează JWT în JSON. Bootstrapul expune numai metadatele sesiunii și profilul. Credencialul vechi `gt.session` este eliminat din browser; `localStorage` păstrează pentru sincronizare numai un nonce fără date personale. Utilizatorii interfeței vechi trebuie să reîncarce pagina și să se autentifice din nou.
+SEC-07 este remediată și publicată pe VPS la 5 decembrie 2026, în release-ul `9986ddc`. Browserul primește JWT-ul numai în `__Host-rh-session`, cu `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` și fără `Domain`. Loginul, înscrierea, confirmarea MFA și rotația parolei/sesiunii nu returnează JWT în JSON. Bootstrapul expune numai metadatele sesiunii și profilul. Credencialul vechi `gt.session` este eliminat din browser; `localStorage` păstrează pentru sincronizare numai un nonce fără date personale. Utilizatorii interfeței vechi trebuie să reîncarce pagina și să se autentifice din nou.
 
 CSRF este verificat inclusiv la login și la cererile implicite cu cookie. Se folosește repository-ul Spring cu cookie `__Host-rh-csrf` HttpOnly și token XOR mascat obținut printr-un GET fără cache. Rotația are loc numai la emiterea reală a sesiunii și la logout. O regresie verifică două scrieri autentificate consecutive: reconstruirea autentificării JWT nu mai șterge cookie-ul CSRF după prima scriere.
 
@@ -14,13 +14,17 @@ Clienții API Bearer sunt păstrați. Selectarea acestui transport ignoră compl
 
 Dovezi locale: 271 de teste backend pe Java 25, apoi cele 8 teste ale transportului browser după restrângerea filtrului de migrare la API; 12 teste frontend, 2 de tooling, ESLint și verificarea celor 52 de module. Chromium prin nginx și PostgreSQL izolat a trecut fluxurile comerciale, MFA, administrarea, izolarea conturilor și deconectarea cu rețea întreruptă. Buildul are 21 de pagini verificate. Gitleaks a verificat istoricul și sursele curente, cu arhiva 8.30.1 verificată SHA-256. Auditul npm nu are vulnerabilități raportate; cele trei excepții Spring de mai jos rămân condiționate și expiră la 11 decembrie. Nu a fost actualizat remote-ul și nu s-a executat CI pentru aceste commituri.
 
+Publicarea a reutilizat release-ul și directorul de backup existente. Dumpul consistent a fost restaurat într-un PostgreSQL fără rețea, iar numărul de rânduri și amprentele tuturor celor 37 de tabele au fost identice. După pornirea noii aplicații, comparația integrală a trecut din nou înainte de redeschidere. Schema a rămas V15, cu 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Cheile JWT/MFA nu au fost schimbate.
+
+Prima sondă după redeschiderea nginx a primit încă 503 în timpul reload-ului asincron. Nu s-a restaurat baza după reluarea traficului. Trei sonde ulterioare consecutive au confirmat 200. Chromium public a trecut 40 de combinații de pagină/lățime (320–1440 px), fără scrieri API, erori JavaScript/CSP sau overflow. Au fost verificate bootstrapul anonim, cookie-ul CSRF Secure/HttpOnly/Strict și fără Domain, API-ul privat 401 și clientul vechi 426. Modulele servite public, JAR-ul și manifestul instalat corespund artefactelor verificate; originea directă rămâne închisă.
+
 Riscul principal rămas pentru această schimbare este executarea unui script autorizat compromis: HttpOnly împiedică citirea cookie-ului, dar nu acțiunile din aceeași origine. Durata JWT rămâne 7 zile; limitele de inactivitate și durata conturilor privilegiate sunt restante. Nu există migrări noi, furnizori noi sau rotații de secrete. Aria unui compromis complet al backendului, lipsa unui MTTD măsurat și cerințele operaționale rămân cele documentate mai jos.
 
 Repetiția procedurală pentru o sesiune compromisă a urmărit izolarea API-ului, revocarea prin registru/versiune, verificarea accesului refuzat și reconectarea. Testele izolate confirmă logout-all și invalidarea vechii credențiale. Revenirea acestei etape păstrează mentenanța până la verificarea aplicației precedente; dacă datele sunt identice și nu există migrări, nu necesită restaurarea bazei. După redeschiderea scrierilor nu se restaurează automat dumpul vechi. Aceasta nu înlocuiește exercițiul operațional complet de incident și alertare.
 
 ## Reevaluare din 4 decembrie 2026
 
-Verdict CISO: **MITIGATE THEN SHIP**. Redesignul și remedierile au trecut verificările izolate și au fost publicate pe VPS la 4 decembrie 2026, cu autorizarea explicită a proprietarului. Riscurile restante de mai jos nu au fost eliminate prin publicare. Riscurile SEC-07 și SEC-08 rămân prioritare, iar cele trei avertizări Spring au excepții condiționate care expiră la 11 decembrie 2026. Nu reprezintă o certificare ASVS sau absența tuturor vulnerabilităților.
+Verdict CISO: **MITIGATE THEN SHIP**. Redesignul și remedierile au trecut verificările izolate și au fost publicate pe VPS la 4 decembrie 2026, cu autorizarea explicită a proprietarului. Riscurile restante de mai jos nu au fost eliminate prin publicare. La această reevaluare, SEC-07 și SEC-08 erau prioritare; SEC-07 a fost remediată la 5 decembrie. Cele trei avertizări Spring au excepții condiționate care expiră la 11 decembrie 2026. Nu reprezintă o certificare ASVS sau absența tuturor vulnerabilităților.
 
 Evaluarea acoperă autentificarea, MFA, revocarea sesiunilor, autorizarea între conturi, prețurile și concurența tranzacțiilor, conținutul comunitar, validarea și escaparea, exportul/ștergerea, cache-ul privat, nginx/CSP, dependențele și secretele din Git. Testele folosesc PostgreSQL separat și date sintetice. Verificările funcționale de producție au folosit numai citiri publice și controale anonime de acces; nu au fost executate înscrieri, comenzi sau atacuri de încărcare. La publicare, datele au fost comparate prin agregate și amprente per tabel, iar backupul complet a fost restaurat numai pentru verificarea integrității, într-un container fără rețea și fără a conecta aplicația la acea copie.
 
@@ -72,7 +76,7 @@ Runbookul rămâne în `deploy/README.md`: conservarea dovezilor cu acces restr�
 ### Condiții rămase pentru publicare
 
 - Confirmarea emailului și eligibilitate verificată pentru beneficii; limitele per IP nu elimină conturile multiple.
-- Publicarea coordonată a transportului HttpOnly verificat la 5 decembrie și revizuirea duratei/inactivității sesiunilor privilegiate.
+- Revizuirea duratei/inactivității sesiunilor privilegiate; transportul HttpOnly și migrarea coordonată sunt publicate la 5 decembrie.
 - Migrarea la Spring cu suport OSS și reevaluarea celor trei excepții până la 11 decembrie.
 - Backup extern cu retenție și restaurare periodică, alertare operațională și exercițiu de incident.
 - Calibrarea limitelor de execuție SQL/blocare și teste de capacitate în afara producției; auditul nu a măsurat rezistența la DoS distribuit.
@@ -98,7 +102,7 @@ Au fost găsite 3 conturi și 16 achiziții în baza live la verificarea iniția
 | SEC-04 | P1 | Rate limiterul putea depăși capacitatea, iar curățarea după fereastra altei rute putea elimina limite zilnice active | Capacitate strictă, ceas monotonic, ferestre păstrate per cheie și test de regresie |
 | SEC-05 | P1 | Tomcat inclus de BOM avea remedieri publicate ulterior | Actualizat la 10.1.61, teste backend executate |
 | SEC-06 | P1 | Inventarul Maven a semnalat versiuni afectate de Jackson, pgJDBC, Log4j API și Commons Lang | Versiunile corectate sunt fixate explicit în pom. Scanare OSV și teste repetate |
-| SEC-07 | P1 | Tokenul Bearer era persistent în localStorage și accesibil scripturilor de aceeași origine | Cookie HttpOnly/Secure/Strict, CSRF, transport API separat și migrare coordonată implementate și verificate local la 5 decembrie |
+| SEC-07 | P1 | Tokenul Bearer era persistent în localStorage și accesibil scripturilor de aceeași origine | Cookie HttpOnly/Secure/Strict, CSRF, transport API separat și migrare coordonată publicate și verificate la 5 decembrie |
 | SEC-08 | P1 | Conturile neconfirmate primesc AP care pot fi folosite pentru premii | Confirmarea emailului și eligibilitatea pentru beneficii sunt restante. Rate limitingul și limitele existente reduc numai o parte din abuz |
 | SEC-09 | P2 | Redirecționările și linkurile interne puteau accepta ambiguități cu slash-uri și backslash-uri | Validare de origine și cale normalizată, teste pentru formele periculoase |
 | SEC-10 | P2 | Răspunsurile întârziate ale unei sesiuni puteau actualiza indicatorii contului următor | Actualizări condiționate de tokenul cererii, resetarea stării la schimbarea contului. Verificări extinse la notificări și la emiterea tokenului după schimbarea parolei/logout-all |
