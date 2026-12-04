@@ -1,4 +1,4 @@
-const CACHE = 'gt-rewardhub-offline-1';
+const CACHE = 'gt-rewardhub-offline-2';
 const OFFLINE = '/offline.html';
 const STYLES = '/css/app.css';
 

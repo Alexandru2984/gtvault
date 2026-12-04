@@ -13,7 +13,7 @@ const safe = (p) => p.catch(() => null);
 export default async function home({ root, signal, alive }) {
   setMeta({});
   const authed = isAuthed();
-  mount(root, html`<div class="page">
+  mount(root, html`<div class="page home-page">
     ${authed ? html`<div class="welcome"><div class="skel skel-block"></div><div class="skel skel-block"></div></div>` : heroSkeleton()}
     ${skeletonGrid(4)}
   </div>`);
@@ -31,34 +31,40 @@ export default async function home({ root, signal, alive }) {
   if (!alive()) return;
 
   const products = (catalog?.rewards || []).slice(0, 8);
-  mount(root, html`<div class="page">
+  mount(root, html`<div class="page home-page">
     ${authed && status ? dashboard(status, wordle, quests) : hero(stats, products)}
+
+    ${!authed ? html`<nav class="discovery-nav" aria-label="Explorează RewardHub">
+      <a href="/magazin">${icon('bag')}<span>Magazinul de premii<small>De la primul sticker la mentorat 1:1</small></span></a>
+      <a href="/activitati">${icon('play')}<span>O provocare pe zi<small>Quiz, misiuni și puncte de activitate</small></span></a>
+      <a href="/bresle">${icon('users')}<span>Găsește-ți oamenii<small>Java, Python, JavaScript sau DevOps</small></span></a>
+    </nav>` : ''}
 
     ${authed ? html`<div data-saving-goal></div>` : ''}
 
     ${deals?.length ? html`<section class="section" aria-labelledby="deals-h">
       <div class="section-head">
-        <h2 id="deals-h">⚡ Oferte flash</h2>
-        <a href="/magazin?oferte=1">Toate ofertele ${icon('chevronRight')}</a>
+        <div><span class="eyebrow">Pentru o perioadă limitată</span><h2 id="deals-h">Mai aproape de premiul tău.</h2></div>
+        <a href="/magazin?oferte=1">Toate ofertele</a>
       </div>
       <div class="scroller">${join(deals, dealCard)}</div>
     </section>` : ''}
 
     <section class="section" aria-labelledby="top-h">
       <div class="section-head">
-        <h2 id="top-h">Premii recomandate</h2>
-        <a href="/magazin">Vezi tot magazinul ${icon('chevronRight')}</a>
+        <div><span class="eyebrow">Merită să continui</span><h2 id="top-h">Următorul tău premiu.</h2></div>
+        <a href="/magazin">Vezi tot magazinul</a>
       </div>
       ${products.length ? productGrid(products) : html`<p class="muted">Catalogul se încarcă în curând.</p>`}
     </section>
 
     <div class="grid-2">
       <section class="card card-pad" aria-labelledby="feed-h">
-        <div class="card-head"><h2 class="card-title" id="feed-h">${icon('sparkles')} Se întâmplă acum</h2><a class="small strong" href="/comunitate">Comunitate</a></div>
-        ${feed?.length ? html`<ul class="feed">${join(feed, feedItem)}</ul>` : html`<p class="muted">Fii primul care face valuri azi! 🌊</p>`}
+        <div class="card-head"><h2 class="card-title" id="feed-h">Din comunitate</h2><a class="small strong" href="/comunitate">Vezi activitatea</a></div>
+        ${feed?.length ? html`<ul class="feed">${join(feed, feedItem)}</ul>` : html`<p class="muted">Activitățile comunității vor apărea aici.</p>`}
       </section>
       <section class="card card-pad stack" aria-labelledby="wd-h">
-        <div class="card-head"><h2 class="card-title" id="wd-h">🔤 Tech Wordle #${wordle?.puzzleNumber || 1}</h2>${wordle ? countdownEl(wordle.resetsAt, { prefix: 'Nou în' }) : ''}</div>
+        <div class="card-head"><h2 class="card-title" id="wd-h">Tech Wordle #${wordle?.puzzleNumber || 1}</h2>${wordle ? countdownEl(wordle.resetsAt, { prefix: 'Nou în' }) : ''}</div>
         <p class="muted">Ghicește cuvântul tech al zilei din 6 încercări. Cu cât ghicești mai repede, cu atât câștigi mai mult — până la ${apAmount(wordle?.rewards?.[0] || 150)}.</p>
         ${wordleMini(wordle)}
         <div class="row">
@@ -92,27 +98,33 @@ function heroSkeleton() {
 }
 
 function hero(stats, products) {
-  const art = products.filter((p) => p.image).slice(0, 6);
-  return html`<section class="hero reveal" aria-labelledby="hero-h">
-    <div class="hero-grid">
-      <div>
-        <span class="hero-badge">🎁 +1.000 AP bonus de bun venit</span>
-        <h1 id="hero-h">Învață tech. Câștigă AP. Ia premii reale.</h1>
-        <p>Quiz zilnic, Tech Wordle, misiuni, bresle și un streak care te ține în formă. Punctele le transformi în tricouri, cursuri Udemy, mentorat 1:1 și gadgeturi.</p>
+  const featured = products.find((p) => p.id === 'rew-tricou' && p.inStock)
+    || products.find((p) => p.inStock) || products[0];
+  return html`<div class="landing-intro">
+    <section class="hero" aria-labelledby="hero-h">
+      <div class="hero-copy">
+        <span class="eyebrow">Generația Tech / RewardHub</span>
+        <h1 id="hero-h">Lucrurile bune<br>vin din <em>practică.</em></h1>
+        <p>Un quiz rezolvat. Un cuvânt ghicit. Încă o zi în care ai învățat ceva. Aici, progresul tău se transformă în premii.</p>
         <div class="hero-cta">
-          <a class="btn btn-gold btn-lg" href="/inregistrare">Creează cont gratuit</a>
-          <a class="btn btn-ghost btn-lg" href="/magazin">Vezi premiile</a>
+          <a class="btn btn-primary btn-lg" href="/inregistrare">Intră în comunitate</a>
+          <a class="btn btn-outline btn-lg" href="/magazin">Explorează premiile</a>
         </div>
-        ${stats ? html`<div class="stats-strip mt-3">
-          <div class="stat"><div class="stat-value">${num(stats.members)}</div><div class="stat-label">membri</div></div>
-          <div class="stat"><div class="stat-value">${num(stats.activeToday)}</div><div class="stat-label">activi azi</div></div>
-          <div class="stat"><div class="stat-value">${num(stats.ordersThisWeek)}</div><div class="stat-label">premii revendicate săptămâna asta</div></div>
-          <div class="stat"><div class="stat-value">${num(stats.xpEarnedThisWeek)}</div><div class="stat-label">XP câștigat săptămâna asta</div></div>
-        </div>` : ''}
+        <p class="hero-note">${icon('gift')} Pornești cu <strong>1.000 AP</strong> în cont. Înscrierea e gratuită.</p>
       </div>
-      ${art.length ? html`<div class="hero-art" aria-hidden="true">${join(art, (p) => html`<img src="${productImage(p)}" alt="" width="120" height="120">`)}</div>` : ''}
-    </div>
-  </section>`;
+      ${featured ? html`<a class="hero-feature" href="/produs/${encodeURIComponent(featured.id)}" aria-label="Descoperă ${featured.name}">
+        <div class="feature-top"><span>Din colecția comunității</span>${icon('bag')}</div>
+        <div class="feature-art"><span class="feature-word" aria-hidden="true">TECH.</span><img src="${productImage(featured)}" alt="${featured.name}" width="400" height="400" fetchpriority="high"></div>
+        <div class="feature-caption"><div><span class="eyebrow">Îl găsești în magazin</span><strong>${featured.name}</strong></div><span class="feature-price">${num(featured.deal?.dealPrice ?? featured.price)} <small>AP</small></span></div>
+      </a>` : html`<div class="hero-feature feature-empty"><span class="eyebrow">Învață în ritmul tău</span><strong>Progres mic.<br>Satisfacție mare.</strong><p>Descoperă activitățile și premiile comunității.</p></div>`}
+    </section>
+    ${stats ? html`<div class="community-strip" aria-label="Comunitatea în cifre">
+      <span class="community-caption">O comunitate.<br>Progres în fiecare zi.</span>
+      <div><strong>${num(stats.members)}</strong><span>membri în comunitate</span></div>
+      <div><strong>${num(stats.activeToday)}</strong><span>activi astăzi</span></div>
+      <div><strong>${num(stats.ordersThisWeek)}</strong><span>premii săptămâna aceasta</span></div>
+    </div>` : ''}
+  </div>`;
 }
 
 function dashboard(s, wordle, quests) {
@@ -120,24 +132,24 @@ function dashboard(s, wordle, quests) {
   const t = s.tier || {};
   const todos = [
     {
-      done: !s.canClaimDaily, icon: '🔥', title: 'Bonusul zilnic de streak',
+      done: !s.canClaimDaily, icon: 'flame', title: 'Bonusul zilnic de streak',
       meta: s.canClaimDaily ? `+${num(s.nextDailyBonus)} AP azi · streak ${plural(s.streakDays, 'zi', 'zile')}` : `Streak: ${plural(s.streakDays, 'zi', 'zile')} 🔥`,
       action: s.canClaimDaily ? html`<button class="btn btn-gold btn-sm" type="button" data-claim-daily>Revendică</button>` : null,
       href: null,
     },
-    { done: !s.canPlayQuiz, icon: '🧠', title: 'Quiz-ul tehnic al zilei', meta: s.canPlayQuiz ? 'Un răspuns corect = AP' : 'Rezolvat azi', href: '/activitati#quiz' },
-    { done: wordle?.status && wordle.status !== 'PLAYING', icon: '🔤', title: 'Tech Wordle', meta: wordle?.status === 'WON' ? 'Ghicit! 🎉' : wordle?.status === 'LOST' ? 'Mâine e o nouă șansă' : `${wordle?.guessesLeft ?? 6} încercări rămase`, href: '/wordle' },
-    { done: !s.freeSpinAvailable, icon: '🎡', title: 'Rotirea gratuită a roții', meta: s.freeSpinAvailable ? 'Gratuit o dată pe zi' : 'Folosită azi', href: '/activitati#roata' },
-    { done: !s.canOpenFortune, icon: '🥠', title: 'Răvașul zilei', meta: s.canOpenFortune ? 'Un sfat tech + AP' : 'Deschis azi', href: '/activitati#ravas' },
+    { done: !s.canPlayQuiz, icon: 'message', title: 'Quiz-ul tehnic al zilei', meta: s.canPlayQuiz ? 'Un răspuns corect = AP' : 'Rezolvat azi', href: '/activitati#quiz' },
+    { done: wordle?.status && wordle.status !== 'PLAYING', icon: 'grid', title: 'Tech Wordle', meta: wordle?.status === 'WON' ? 'Ghicit!' : wordle?.status === 'LOST' ? 'Mâine e o nouă șansă' : `${wordle?.guessesLeft ?? 6} încercări rămase`, href: '/wordle' },
+    { done: !s.freeSpinAvailable, icon: 'refresh', title: 'Rotirea gratuită a roții', meta: s.freeSpinAvailable ? 'Gratuit o dată pe zi' : 'Folosită azi', href: '/activitati#roata' },
+    { done: !s.canOpenFortune, icon: 'gift', title: 'Răvașul zilei', meta: s.canOpenFortune ? 'Un sfat tech + AP' : 'Deschis azi', href: '/activitati#ravas' },
   ];
   if (quests?.claimable) {
-    todos.push({ done: false, icon: '🎯', title: 'Misiuni de revendicat', meta: `${plural(quests.claimable, 'recompensă te așteaptă', 'recompense te așteaptă')}`, href: '/activitati#misiuni' });
+    todos.push({ done: false, icon: 'trophy', title: 'Misiuni de revendicat', meta: `${plural(quests.claimable, 'recompensă te așteaptă', 'recompense te așteaptă')}`, href: '/activitati#misiuni' });
   }
   const left = todos.filter((x) => !x.done).length;
   return html`<div class="welcome reveal">
     <section class="card card-pad balance-card stack" aria-labelledby="bal-h">
       <div class="row-between">
-        <h1 id="bal-h">Salut, ${(u.name || '').split(' ')[0] || 'coder'}! 👋</h1>
+        <h1 id="bal-h">Salut, ${(u.name || '').split(' ')[0] || 'coder'}.</h1>
         <span class="tag tag-gold">${t.icon || '🏅'} ${t.title || ''}</span>
       </div>
       <div>
@@ -149,7 +161,7 @@ function dashboard(s, wordle, quests) {
         ${progress(t.progressPercent || 0, '', 'Progres spre nivelul următor')}
       </div>` : html`<p class="small">Ai atins nivelul maxim. Respect! 💎</p>`}
       <div class="row">
-        <a class="btn btn-gold" href="/magazin">${icon('bag')} Cheltuie AP</a>
+        <a class="btn btn-gold" href="/magazin">${icon('bag')} Alege un premiu</a>
         <a class="btn btn-ghost" href="/activitati">${icon('play')} Câștigă AP</a>
       </div>
     </section>
@@ -158,14 +170,14 @@ function dashboard(s, wordle, quests) {
         <h2 class="card-title" id="today-h">${icon('calendar')} Azi te așteaptă</h2>
         ${countdownEl(s.resetsAt, { prefix: 'Reset în' })}
       </div>
-      <p class="small muted">${left ? `${plural(left, 'activitate disponibilă', 'activități disponibile')}. Hai că se adună!` : 'Ai bifat tot azi. Ești o mașină! 🏆'}</p>
+      <p class="small muted">${left ? `${plural(left, 'activitate disponibilă', 'activități disponibile')} pentru progresul tău.` : 'Ai încheiat toate activitățile de azi.'}</p>
       <ul class="todo-list">${join(todos, todo)}</ul>
     </section>
   </div>`;
 }
 
 function todo(t) {
-  const inner = html`<span class="todo-icon" aria-hidden="true">${t.icon}</span>
+  const inner = html`<span class="todo-icon" aria-hidden="true">${icon(t.icon)}</span>
     <span class="grow"><span class="todo-title">${t.title}</span><br><span class="todo-meta">${t.meta}</span></span>
     ${t.action || html`<span class="todo-check" aria-label="${t.done ? 'Făcut' : 'De făcut'}">${t.done ? icon('check') : ''}</span>`}`;
   return t.href
@@ -205,11 +217,11 @@ function wordleMini(w) {
 
 function howItWorks() {
   return html`<section class="section" aria-labelledby="how-h">
-    <div class="section-head"><h2 id="how-h">Cum funcționează</h2><a href="/ajutor">Întrebări frecvente ${icon('chevronRight')}</a></div>
+    <div class="section-head"><div><span class="eyebrow">Simplu, de la început</span><h2 id="how-h">Puțin în fiecare zi. Ceva bun în timp.</h2></div><a href="/ajutor">Cum funcționează</a></div>
     <div class="steps">
-      <div class="card step"><h3>Intră în comunitate</h3><p>Îți faci cont în 20 de secunde și primești 1.000 AP bonus. Alegi o breaslă: Java, Python, JavaScript sau DevOps.</p></div>
-      <div class="card step"><h3>Câștigă AP zilnic</h3><p>Streak, quiz tehnic, Tech Wordle, roata norocului, misiuni săptămânale, recenzii și invitații pentru prieteni.</p></div>
-      <div class="card step"><h3>Revendică premii</h3><p>Tricouri și stickere livrate acasă, vouchere digitale instant, mentorat 1:1 și acces la cursuri.</p></div>
+      <div class="step">${icon('users')}<h3>Găsește-ți locul.</h3><p>Creează un cont, primește 1.000 AP și alege breasla în care vrei să crești.</p></div>
+      <div class="step">${icon('play')}<h3>Fă loc pentru practică.</h3><p>Rezolvă quiz-ul, încearcă Tech Wordle și adună puncte din activitățile zilnice.</p></div>
+      <div class="step">${icon('gift')}<h3>Alege ceva pentru tine.</h3><p>Transformă punctele în cursuri, mentorat, obiecte GT și alte premii din catalog.</p></div>
     </div>
   </section>`;
 }

@@ -40,12 +40,13 @@ export default function auth({ root, query, alive }) {
 
   mount(root, html`<div class="auth">
     <aside class="auth-aside" aria-label="De ce RewardHub">
-      <h2>Comunitatea care te răsplătește pentru că înveți.</h2>
+      <span class="eyebrow">Generația Tech / RewardHub</span>
+      <h2>Progresul tău<br>merită ceva bun.</h2>
       <ul>
-        <li><span class="ico">🎁</span><span><strong>1.000 AP bonus</strong> la înscriere${ref ? ' + 200 AP de la prietenul care te-a invitat' : ''}</span></li>
-        <li><span class="ico">🔥</span><span><strong>Streak zilnic</strong>, quiz tehnic, Tech Wordle și misiuni săptămânale</span></li>
-        <li><span class="ico">🏆</span><span><strong>Bresle și clasamente</strong> — Java, Python, JavaScript sau DevOps</span></li>
-        <li><span class="ico">🛍️</span><span><strong>Premii reale</strong>: tricouri, cursuri, mentorat 1:1, gadgeturi</span></li>
+        <li><span class="ico">${icon('gift')}</span><span><strong>1.000 AP bonus</strong> la înscriere${ref ? ' + 200 AP de la prietenul care te-a invitat' : ''}</span></li>
+        <li><span class="ico">${icon('flame')}</span><span><strong>Practică zilnică</strong>, quiz tehnic, Tech Wordle și misiuni săptămânale</span></li>
+        <li><span class="ico">${icon('users')}</span><span><strong>Bresle și clasamente</strong> — Java, Python, JavaScript sau DevOps</span></li>
+        <li><span class="ico">${icon('bag')}</span><span><strong>Premii reale</strong>: tricouri, cursuri, mentorat 1:1, gadgeturi</span></li>
       </ul>
     </aside>
     <section class="card auth-card" aria-labelledby="auth-h">

@@ -125,6 +125,23 @@ try {
   await paceApi(context);
   const page = await context.newPage();
   observe(page);
+  await page.goto(origin + '/');
+  await page.getByRole('heading', { name: 'Lucrurile bune vin din practică.', level: 1 }).waitFor();
+  await page.locator('.hero-feature img').evaluate((img) => img.decode());
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await noOverflow(page, `homepage at ${width}`);
+  }
+  await page.screenshot({ path: 'test-results/browser/home-desktop.png', fullPage: true });
+  await page.getByRole('button', { name: 'Schimbă tema', exact: true }).click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.screenshot({ path: 'test-results/browser/home-dark.png', fullPage: true });
+  await page.reload();
+  await page.locator('.hero-feature').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.getByRole('button', { name: 'Schimbă tema', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/browser/home-mobile.png', fullPage: true });
   await page.goto(origin + '/magazin');
   await page.getByRole('link', { name: 'Template CV', exact: true }).waitFor();
   await page.locator('#shop-cats [data-cat=""][aria-pressed="true"]').waitFor();

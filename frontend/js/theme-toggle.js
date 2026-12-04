@@ -8,7 +8,7 @@ export const currentTheme = () => document.documentElement.getAttribute('data-th
 function apply(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'dark' ? '#0c0b12' : '#7c3aed';
+  if (meta) meta.content = theme === 'dark' ? '#101216' : '#ffffff';
 }
 
 export function toggleTheme() {

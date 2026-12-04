@@ -33,8 +33,9 @@ export default async function shop({ root, query: q0, signal, alive }) {
   mount(root, html`<div class="page">
     <div class="page-head">
       <div>
+        <span class="eyebrow">Colecția Generația Tech</span>
         <h1>Magazin</h1>
-        <p>Transformă punctele de activitate în premii. Prețurile includ automat ofertele flash active.</p>
+        <p>Ceva util. Ceva de învățat. Ceva doar pentru tine. Alege ce faci cu punctele tale.</p>
       </div>
       <a class="btn btn-secondary" href="${compareLink()}" data-compare-link>Compară (${comparedIds().length})</a>
     </div>
