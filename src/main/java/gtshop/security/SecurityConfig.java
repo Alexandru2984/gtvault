@@ -42,11 +42,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, SessionCookies cookies) throws Exception {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            // API stateless cu Bearer token in header -> nu exista cookie de sesiune de protejat prin CSRF
-            .csrf(AbstractHttpConfigurer::disable)
+            // Cookie-urile cer CSRF inclusiv la login. Clienții Bearer nu primesc identitate din cookie.
+            .csrf(csrf -> csrf.csrfTokenRepository(cookies.csrfRepository()).requireCsrfProtectionMatcher(cookies::needsCsrf))
             .httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
@@ -59,6 +59,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/auth/session", "/api/auth/csrf").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/mfa/verify",
@@ -82,7 +83,9 @@ public class SecurityConfig {
                 .authenticationEntryPoint((req, res, ex) -> writeJson(res, HttpServletResponse.SC_UNAUTHORIZED,
                         "UNAUTHORIZED", "Trebuie să fii autentificat."))
                 .accessDeniedHandler((req, res, ex) -> {
-                    if (pendingAdminMfa()) {
+                    if (ex instanceof org.springframework.security.web.csrf.CsrfException) {
+                        writeJson(res, HttpServletResponse.SC_FORBIDDEN, "CSRF_INVALID", "Verificarea cererii a expirat. Reîncarcă pagina înainte de a repeta acțiunea.");
+                    } else if (pendingAdminMfa()) {
                         writeJson(res, HttpServletResponse.SC_FORBIDDEN, "ADMIN_MFA_REQUIRED",
                                 "Administrarea cere autentificarea în doi pași. Activeaz-o din profil sau reconectează-te cu codul din aplicație.");
                     } else {
@@ -111,7 +114,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(props.getCorsOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key", "X-Session-Transport", "X-Session-ID", "X-XSRF-TOKEN"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

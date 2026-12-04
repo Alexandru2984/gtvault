@@ -30,13 +30,15 @@ public class AuthController {
     private final CurrentUser currentUser;
     private final SessionService sessions;
     private final ClientIpResolver ipResolver;
+    private final gtshop.security.SessionCookies cookies;
 
     public AuthController(AuthService authService, CurrentUser currentUser, SessionService sessions,
-                          ClientIpResolver ipResolver) {
+                          ClientIpResolver ipResolver, gtshop.security.SessionCookies cookies) {
         this.authService = authService;
         this.currentUser = currentUser;
         this.sessions = sessions;
         this.ipResolver = ipResolver;
+        this.cookies = cookies;
     }
 
     public record PasswordChangeRequest(
@@ -94,9 +96,10 @@ public class AuthController {
 
     @PostMapping("/logout")
     @Operation(summary = "Revocă sesiunea curentă pe server")
-    public Map<String, Object> logout() {
+    public Map<String, Object> logout(HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) {
         var user = currentUser.require();
         sessions.revoke(user.id(), user.sessionId());
+        cookies.clear(request, response);
         return Map.of("success", true);
     }
 }

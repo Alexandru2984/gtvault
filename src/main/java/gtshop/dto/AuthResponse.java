@@ -9,12 +9,16 @@ import java.time.Instant;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AuthResponse(boolean success, String message, String token, Instant expiresAt, UserSummary user,
-                           Boolean mfaRequired, String challenge) {
+                           Boolean mfaRequired, String challenge, String sessionId) {
     public static AuthResponse ok(String message, String token, Instant expiresAt, UserSummary user) {
-        return new AuthResponse(true, message, token, expiresAt, user, null, null);
+        return new AuthResponse(true, message, token, expiresAt, user, null, null, null);
     }
 
     public static AuthResponse mfa(String challenge) {
-        return new AuthResponse(true, "Introdu codul din aplicația de autentificare.", null, null, null, true, challenge);
+        return new AuthResponse(true, "Introdu codul din aplicația de autentificare.", null, null, null, true, challenge, null);
+    }
+
+    public AuthResponse browser(String id) {
+        return new AuthResponse(success, message, null, expiresAt, user, mfaRequired, challenge, id);
     }
 }

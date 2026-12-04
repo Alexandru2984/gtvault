@@ -39,6 +39,10 @@ public class AppProperties {
 
     /** Administrarea cere o sesiune confirmata cu al doilea factor. */
     private boolean adminMfaRequired = true;
+    private boolean sessionCookieSecure = true;
+
+    public boolean isSessionCookieSecure() { return sessionCookieSecure; }
+    public void setSessionCookieSecure(boolean secure) { sessionCookieSecure = secure; }
 
     public String getMfaSecret() { return mfaSecret; }
     public void setMfaSecret(String mfaSecret) { this.mfaSecret = mfaSecret == null ? "" : mfaSecret; }

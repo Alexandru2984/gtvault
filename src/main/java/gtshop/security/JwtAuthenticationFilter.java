@@ -29,21 +29,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserRepository userRepository;
     private final SessionService sessions;
     private final boolean adminMfaRequired;
+    private final SessionCookies cookies;
+    private final com.fasterxml.jackson.databind.ObjectMapper json;
 
     public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, UserRepository userRepository, SessionService sessions,
-                                   AppProperties props) {
+                                   AppProperties props, SessionCookies cookies, com.fasterxml.jackson.databind.ObjectMapper json) {
         this.tokenProvider = tokenProvider;
         this.userRepository = userRepository;
         this.sessions = sessions;
         this.adminMfaRequired = props.isAdminMfaRequired();
+        this.cookies = cookies;
+        this.json = json;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
-            tokenProvider.parse(header.substring(7).trim()).ifPresent(claims -> {
+        boolean browser = cookies.browser(request);
+        String token = browser ? cookies.token(request) : header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
+        if (token != null) {
+            tokenProvider.parse(token).ifPresent(claims -> {
                 UserProfile user = userRepository.findById(claims.userId()).orElse(null);
                 if (user == null || user.isBanned() || user.getTokenVersion() != claims.tokenVersion()) {
                     return;
@@ -58,6 +64,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 });
             });
+        }
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (browser && auth != null && auth.getPrincipal() instanceof AuthUser user
+                && !path.equals("/api/auth/session") && !path.equals("/api/auth/csrf")
+                && !user.sessionId().equals(request.getHeader(SessionCookies.SESSION_HEADER))) {
+            response.setStatus(409);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            json.writeValue(response.getOutputStream(), gtshop.web.GlobalExceptionHandler.body("SESSION_CHANGED",
+                    "Sesiunea s-a schimbat. Verifică noul cont înainte de a repeta acțiunea."));
+            return;
         }
         chain.doFilter(request, response);
     }
