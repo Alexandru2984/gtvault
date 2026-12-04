@@ -1,10 +1,12 @@
 # Plan de produs RewardHub
 
-Actualizat la 14 noiembrie 2026.
+Actualizat la 4 decembrie 2026.
 
 ## Starea verificată
 
 Backendul folosește Java și Spring Boot, PostgreSQL și Flyway. Frontendul modular este în `frontend/`. Domeniul public trece prin Cloudflare și vhost-ul nginx `gtshop`.
+
+Redesignul editorial folosește alb, grafit și cobalt, ilustrații SVG locale refăcute, catalog aerisit și teme light/dark. Pagina principală, navigarea, catalogul și componentele comune au fost verificate în Chromium la 320–1440 px, împreună cu fluxurile comerciale și de administrare. Auditul din 4 decembrie este în `SECURITY-AUDIT.md`: include remedieri pentru limitarea autentificării și logarea datelor, plus riscurile rămase. Această etapă modifică sursele, fără publicare pe VPS.
 
 Noua aplicație a fost publicată pe `shop.micutu.com` la 11 noiembrie 2026, după confirmarea proprietarului și trecerea CI pe Java 21 și 25. Migrarea V2–V6, cele 3 conturi, cele 16 achiziții și soldurile existente au fost verificate. Filtrarea originii, interfața și API-ul funcționează în producție.
 
@@ -12,7 +14,7 @@ Actualizarea următoare a publicat sesiunile revocabile și preferințele de not
 
 Obiectivul de economisire și corecția reducerilor pentru totaluri mari au fost publicate cu V9. Restaurarea dumpului și păstrarea integrală a celor 24 de tabele existente au fost verificate. Au rămas 3 conturi, 16 achiziții, 16 comenzi și 12 premii. Site-ul public a trecut verificările de browser, inclusiv acțiunea de obiectiv pentru vizitatori și protejarea API-ului privat.
 
-Următoarea etapă este pregătită local, fără push sau publicare. Include V10 pentru stabilitatea cuvântului Wordle, istoricul personal paginat, filtre și replay fără recompensare suplimentară. Verificarea locală a trecut 181 de teste backend pe Java 25, 7 teste JavaScript și fluxurile reale de browser prin nginx. Producția rămâne la V9.
+Sursele includ V10 pentru stabilitatea cuvântului Wordle, istoricul personal paginat, filtre și replay fără recompensare suplimentară. Verificarea inițială a acestei funcții a trecut 181 de teste backend pe Java 25, 7 teste JavaScript și fluxurile reale de browser prin nginx. Publicarea pe VPS rămâne separată de actualizarea surselor.
 
 Commiturile locale ulterioare adaugă limitarea autentificării per cont, parole frecvente respinse, verificarea în doi pași obligatorie pentru administrare (V12), sezoane lunare de clasament (V13) și întrebări pe paginile de produs, cu moderare (V14). Nimic din acestea nu este publicat; producția rămâne la V9 până la confirmarea proprietarului.
 

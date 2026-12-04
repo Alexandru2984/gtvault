@@ -1,6 +1,60 @@
 # Audit RewardHub
 
-Evaluare începută la 11 noiembrie 2026, cu verificări locale până la 14 noiembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
+Evaluare începută la 11 noiembrie 2026, actualizată la 4 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
+
+## Reevaluare din 4 decembrie 2026
+
+Verdict CISO: **MITIGATE THEN SHIP**. Redesignul și remedierile din această etapă sunt verificate în mediu izolat. Nu a fost instalat un release nou pe VPS. Riscurile SEC-07 și SEC-08 rămân prioritare, iar cele trei avertizări Spring au excepții condiționate care expiră la 11 decembrie 2026. Nu reprezintă o certificare ASVS sau absența tuturor vulnerabilităților.
+
+Evaluarea acoperă autentificarea, MFA, revocarea sesiunilor, autorizarea între conturi, prețurile și concurența tranzacțiilor, conținutul comunitar, validarea și escaparea, exportul/ștergerea, cache-ul privat, nginx/CSP, dependențele și secretele din Git. Testele folosesc PostgreSQL separat și date sintetice. În producție au fost citite numai headerele paginii publice și metadate systemd/permisiuni; nu au fost executate înscrieri, comenzi, atacuri de încărcare sau citiri de date personale.
+
+### Probleme remediate
+
+| ID | Prioritate | Scenariu și impact | Remediere și dovadă |
+| --- | --- | --- | --- |
+| SEC-34 | P2 | Când tabela de limitare atingea capacitatea, verificarea unei chei necunoscute indica disponibilitate, deși eșecurile ei nu mai puteau fi memorate. Un atac distribuit putea pierde plafonul per cont nou | Cheile noi sunt refuzate la capacitate. Contoarele deja urmărite își păstrează regulile; curățarea eliberează capacitatea. `RateLimiterTest` verifică refuzul și revenirea |
+| SEC-35 | P2 | Cererile de parolă sau MFA puteau trece verificarea limitei, aștepta blocarea contului, apoi verifica alte coduri după atingerea pragului de eșecuri | Pragul este recitit după blocare. `AuthThrottleTest` simulează eșecurile intervenite în așteptare și verifică refuzul înainte de parolă, cod sau emiterea unei sesiuni |
+| SEC-36 | P2 | Mesajele SQL și lanțurile de excepții puteau trimite datele unui rând respins în logurile HTTP sau ale taskurilor periodice | `SafeLog` păstrează codul de corelare, tipul și locul erorii, fără mesaj/cauze. Handlerul de integritate nu mai scrie mesajul driverului, iar loggerul SQL brut Hibernate este oprit. `ErrorLoggingTest` verifică logurile și răspunsurile cu valori sintetice sensibile |
+| SEC-37 | P2 | Toolingul ESLint folosea un minimatch afectat de avertizări moderate | ESLint 10.16.0 și lockfile actualizat; auditul npm nu mai raportează vulnerabilități, inclusiv în dependențele de dezvoltare |
+
+### Dependențe și secrete
+
+Inventarul OSV verifică 95 de artefacte runtime. Rămân trei avertizări Spring condiționate: `GHSA-549f-4rpc-3rw9`, `GHSA-j9f9-w8pj-32f8` și `GHSA-pc63-qcmh-9cmg`. Prima cere `EscapedErrors` și randarea HTML a erorilor; aplicația folosește controllere JSON, fără acel wrapper și fără JSP. Testul `bindingErrorsReturnOnlyJsonMessagesWithoutRejectedValues` verifică un input HTML malițios. Celelalte două cer fragmente HTML prin SSE, respectiv view-uri XSLT, pe care codul nu le folosește. Aceste constatări au fost revizuite pentru configurația curentă; bibliotecile nu sunt declarate reparate prin excepții. Remediul OSS pentru CVE-2026-59281 este Spring Framework 7.0.9+, iar 6.2.20 este disponibil prin suport enterprise. [Buletinul Spring](https://spring.io/security/cve-2026-59281/)
+
+Scanarea Gitleaks folosește versiunea 8.30.1, arhiva verificată SHA-256, redacție completă și configurația repo-ului. Excepția existentă este limitată la trei parole sintetice din testele izolate. Nu au fost extinse excepțiile pentru a ascunde rezultate. Semnalările acestor parole într-o scanare fără configurația repo-ului sunt fixture-uri, nu credențiale de producție.
+
+Verificarea locală pe Java 25 a trecut 263 de teste backend, inclusiv 5 teste noi de regresie. Cele 8 teste frontend, cele 2 teste de tooling, verificarea celor 52 de fișiere JavaScript și ESLint au trecut. Fluxurile Chromium prin nginx includ navigare la 320–1440 px, homepage light/dark, checkout, izolarea conturilor, MFA, moderare și administrarea catalogului/promoțiilor. Buildul verifică permisiunile pentru nginx și datele structurate din 21 de pagini generate. Istoricul Git și directoarele de cod curente au trecut scanarea de secrete.
+
+### Model de amenințări și impact
+
+| STRIDE | Scenariu actual | Probabilitate | Impact |
+| --- | --- | --- | --- |
+| Spoofing și elevation of privilege | Un script executat în aceeași origine citește tokenul persistent din `localStorage`, inclusiv pe un cont administrativ | Medie, condiționată de XSS sau compromiterea unui script autorizat | Ridicat |
+| Tampering | Conturi multiple revendică bonusuri și premii fără identitate/email confirmat, de la surse distribuite | Medie | Ridicat pentru stoc și costul premiilor |
+| Information disclosure și DoS | Compromiterea backendului sau epuizarea resurselor afectează datele conturilor și disponibilitatea pe VPS-ul comun | Medie | Ridicat |
+
+Un compromis complet al backendului poate expune toate conturile și datele de livrare aflate atunci în baza aplicației, hashurile de parolă, activitatea și voucherele. Secretele MFA sunt criptate, dar compromiterea simultană a procesului și cheii permite decriptarea. Numărul actual al persoanelor afectabile și ALE/costul unui incident nu au fost măsurate; cele 3 conturi din verificările din noiembrie nu sunt un inventar curent. Estimarea FAIR necesită frecvențe și costuri reale.
+
+### Detectare și răspuns
+
+Serviciul `gtshop` este activ sub `gtshopapp`, cu `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `RestrictSUIDSGID`, `LockPersonality` și capabilități eliminate. Directorul existent `/var/backups/gtshop` are permisiuni `0700 root:root`. Pagina publică a răspuns cu 200 și headere CSP cu nonce, HSTS, `nosniff`, DENY și Permissions-Policy. Aceste verificări nu confirmă automat existența unei copii externe sau funcționarea alertării.
+
+MTTD actual: nemăsurat. Ținte: 5 minute pentru indisponibilitate, 15 minute pentru abuz de cont sau economie. Operatorul trebuie să conecteze alertele pentru 5xx repetate, creșterea 401/429, erori cu cod de corelare, ajustări administrative neplanificate și abateri între sold/registru/stoc. Responsabilul de intervenție și canalul de escaladare trebuie confirmate; jurnalul singur nu este alertă.
+
+Runbookul rămâne în `deploy/README.md`: conservarea dovezilor cu acces restrâns, izolarea API-ului afectat, revocarea sesiunilor, rotația credențialelor compromise, verificarea registrului și restaurarea/verificarea înaintea redeschiderii. Exercițiul complet de compromitere rămâne neexecutat. Pentru un incident cu risc pentru drepturile persoanelor, notificarea autorității are termenul GDPR de cel mult 72 de ore de la luarea la cunoștință; comunicarea către persoane are condiții distincte. [Comisia Europeană](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/obligations_en)
+
+Șablon pentru operator: „La [moment] am identificat [incident] în intervalul [perioadă]. Sunt afectate [categorii de date și persoane], cu [consecințe probabile]. Am aplicat [măsuri]; recomandăm [acțiuni]. Contact: 984.alexmihai@proton.me. Următoarea actualizare: [moment].” Completarea și transmiterea se decid după stabilirea faptelor.
+
+### Condiții rămase pentru publicare
+
+- Confirmarea emailului și eligibilitate verificată pentru beneficii; limitele per IP nu elimină conturile multiple.
+- Mutarea sesiunii în cookie HttpOnly împreună cu CSRF/SameSite, revizuirea duratei sesiunilor privilegiate și migrarea coordonată a clienților.
+- Migrarea la Spring cu suport OSS și reevaluarea celor trei excepții până la 11 decembrie.
+- Backup extern cu retenție și restaurare periodică, alertare operațională și exercițiu de incident.
+- Calibrarea limitelor de execuție SQL/blocare și teste de capacitate în afara producției; auditul nu a măsurat rezistența la DoS distribuit.
+- Cloudflare, furnizorul VPS și GitHub rămân furnizorii în scop. Nu au fost adăugați furnizori; DPAs, reviziile lor și retenția datelor rămân de confirmat de operator.
+
+Referințe de control: [OWASP ASVS](https://asvs.owasp.org/) și [validarea permisiunilor la fiecare cerere](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html). Constatările istorice și verificările pe funcții sunt păstrate mai jos.
 
 ## Domeniu și dovezi
 
