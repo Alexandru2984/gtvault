@@ -4,7 +4,7 @@ Evaluare începută la 11 noiembrie 2026, actualizată la 5 decembrie 2026. Oper
 
 ## Platformă Spring — 5 decembrie 2026
 
-Migrarea la Spring Boot 4.1.3 este implementată și verificată local (`f20512a`), pregătită pentru publicare. Ramura 4.1 are suport OSS activ. BOM-ul gestionează Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27, Hibernate 7.4.15 și Flyway 12.4. Aplicația folosește Jackson 3.1.8 și springdoc 3.2.1; JJWT păstrează dependența sa Jackson 2, gestionată separat de BOM. Commons Lang rămâne fixat la 3.21.0 pentru a nu pierde remedierea deja verificată.
+Spring Boot 4.1.3 este publicat pe VPS ca `b3f6281`, după implementarea și verificarea locală din `f20512a`. Ramura 4.1 are suport OSS activ. BOM-ul gestionează Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27, Hibernate 7.4.15 și Flyway 12.4. Aplicația folosește Jackson 3.1.8 și springdoc 3.2.1; JJWT păstrează dependența sa Jackson 2, gestionată separat de BOM. Commons Lang rămâne fixat la 3.21.0 pentru a nu pierde remedierea deja verificată.
 
 Cele trei constatări Spring condiționate au dispărut din inventarul scanat. `scripts/dependency-exceptions.json` este gol; scanarea OSV verifică 115 artefacte runtime fără rezultate raportate și fără excepții. Auditul npm raportează zero vulnerabilități. Aceste rezultate sunt limitate la inventarele și baza de avertizări verificate, nu reprezintă absența tuturor vulnerabilităților.
 
@@ -13,6 +13,10 @@ Starterele MVC/Flyway și testele au fost adaptate modulelor Boot 4. Codul aplic
 Dovezi: 271 de teste existente plus 2 teste de compatibilitate pe Java 25; toate cele 273 de teste pe Java 21. JDK-ul 21 de verificare a fost descărcat separat, verificat SHA-256 și eliminat după execuție. Cele 12 teste frontend, 2 de tooling, ESLint, 52 de module, buildul cu 21 de pagini și fluxurile Chromium complete prin nginx au trecut. Gitleaks 8.30.1 a verificat istoricul și sursele curente. Nu a fost actualizat remote-ul și CI nu a fost rulat pentru aceste commituri.
 
 Repetiția a folosit doar DDL-ul și istoricul tehnic Flyway din producție, într-un PostgreSQL separat, populat cu un cont și o comandă sintetice. A pornit aplicația instalată, apoi Boot 4, apoi aplicația precedentă. Cele 37 de tabele au rămas identice la fiecare schimbare. JWT-ul existent, profilul și comanda au funcționat după upgrade; secretul MFA criptat a permis autentificarea TOTP pe noua versiune, iar JWT-ul nou a funcționat după revenire. Nu se introduc migrări de schemă; versiunea rămâne V15.
+
+Publicarea a reutilizat release-ul și `/var/backups/gtshop`. Dumpul consistent a fost restaurat fără rețea și comparat integral: cele 37 de tabele ale aplicației și istoricul Flyway au rămas identice. Aceeași comparație a trecut după pornirea Boot 4, înainte de redeschidere. Schema rămâne V15, cu 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Configurația privată este identică arhivei de revenire; cheile JWT/MFA nu au fost schimbate.
+
+Redeschiderea a fost confirmată prin trei răspunsuri 200 consecutive. Chromium public a trecut 40 de combinații de pagină/lățime, așteptând randarea JS completă; capturile light/dark și mobile au imaginile decodate. Nu s-au executat scrieri API. Politica cookie-ului CSRF, lipsa tokenului persistent, bootstrapul anonim, 401/426, hashurile modulelor și cele 11 sonde GET pentru API-urile publice/controlul accesului au trecut. Originea directă rămâne închisă, iar portul backend rămâne pe loopback. Backupul curent permite revenirea la `9986ddc`.
 
 Revizuirea CISO urmărește regresii de autorizare/CSRF, expunerea datelor prin serializare și indisponibilitatea sau modificarea bazei la pornire. Testele de acces și contract, repetiția de upgrade/revenire și backupul verificat sunt controalele acestei etape. Un compromis complet păstrează aria de impact documentată mai jos; ALE și MTTD nu sunt măsurate. Runbookul de mentenanță/revenire a fost repetat pe date sintetice, inclusiv păstrarea sesiunii și MFA. După reluarea scrierilor, un dump vechi nu se restaurează automat. Nu sunt introduși furnizori externi cu acces la date și nu se schimbă cheile. Cerințele operaționale, contractuale și de notificare rămân cele documentate anterior.
 
@@ -60,7 +64,7 @@ Prima încercare de mentenanță s-a oprit înainte de backup/migrare: Cloudflar
 | SEC-35 | P2 | Cererile de parolă sau MFA puteau trece verificarea limitei, aștepta blocarea contului, apoi verifica alte coduri după atingerea pragului de eșecuri | Pragul este recitit după blocare. `AuthThrottleTest` simulează eșecurile intervenite în așteptare și verifică refuzul înainte de parolă, cod sau emiterea unei sesiuni |
 | SEC-36 | P2 | Mesajele SQL și lanțurile de excepții puteau trimite datele unui rând respins în logurile HTTP sau ale taskurilor periodice | `SafeLog` păstrează codul de corelare, tipul și locul erorii, fără mesaj/cauze. Handlerul de integritate nu mai scrie mesajul driverului, iar loggerul SQL brut Hibernate este oprit. `ErrorLoggingTest` verifică logurile și răspunsurile cu valori sintetice sensibile |
 | SEC-37 | P2 | Toolingul ESLint folosea un minimatch afectat de avertizări moderate | ESLint 10.16.0 și lockfile actualizat; auditul npm nu mai raportează vulnerabilități, inclusiv în dependențele de dezvoltare |
-| SEC-38 | P1 | Platforma Spring 3.5 nu mai avea suport OSS, iar trei avertizări necesitau excepții condiționate | Boot 4.1.3 și biblioteci compatibile implementate; 115 artefacte runtime scanate fără constatări și fără excepții. Upgrade/revenire și contractele API verificate izolat |
+| SEC-38 | P1 | Platforma Spring 3.5 nu mai avea suport OSS, iar trei avertizări necesitau excepții condiționate | Boot 4.1.3 și biblioteci compatibile publicate ca `b3f6281`; 115 artefacte runtime scanate fără constatări și fără excepții. Upgrade/revenire, contracte API și domeniu public verificate |
 
 ### Dependențe și secrete
 
@@ -94,7 +98,7 @@ Runbookul rămâne în `deploy/README.md`: conservarea dovezilor cu acces restr�
 
 - Confirmarea emailului și eligibilitate verificată pentru beneficii; limitele per IP nu elimină conturile multiple.
 - Revizuirea duratei/inactivității sesiunilor privilegiate; transportul HttpOnly și migrarea coordonată sunt publicate la 5 decembrie.
-- Publicarea platformei Spring cu suport OSS, verificată la 5 decembrie; cele trei excepții au fost eliminate după scanarea versiunilor corectate.
+- Menținerea actualizărilor platformei Spring 4.1 publicate la 5 decembrie; scanările curente nu mai necesită cele trei excepții.
 - Backup extern cu retenție și restaurare periodică, alertare operațională și exercițiu de incident.
 - Calibrarea limitelor de execuție SQL/blocare și teste de capacitate în afara producției; auditul nu a măsurat rezistența la DoS distribuit.
 - Cloudflare, furnizorul VPS și GitHub rămân furnizorii în scop. Nu au fost adăugați furnizori; DPAs, reviziile lor și retenția datelor rămân de confirmat de operator.

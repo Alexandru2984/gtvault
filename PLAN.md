@@ -8,6 +8,8 @@ Backendul folosește Java și Spring Boot, PostgreSQL și Flyway. Frontendul mod
 
 Redesignul editorial folosește alb, grafit și cobalt, ilustrații SVG locale refăcute, catalog aerisit și teme light/dark. Pagina principală, navigarea, catalogul și componentele comune au fost verificate în Chromium la 320–1440 px, împreună cu fluxurile comerciale și de administrare. Auditul din 4 decembrie este în `SECURITY-AUDIT.md`: include remedieri pentru limitarea autentificării și logarea datelor, plus riscurile rămase. Versiunea `f18d611` a fost publicată pe VPS la 4 decembrie 2026, cu migrările V10–V15. Backupul a fost restaurat și verificat fără rețea, iar valorile coloanelor vechi din cele 25 de tabele au fost păstrate. Au rămas 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Verificarea publică Chromium a trecut la 320–1440 px, fără operații de scriere.
 
+Platforma activă este Spring Boot 4.1.3 (`b3f6281`), publicată la 5 decembrie fără migrări sau rotații de chei. Scanarea celor 115 artefacte runtime nu mai raportează constatări și nu folosește excepții. Cele 273 de teste au fost executate pe Java 21 și 25 (271+2 pe 25); verificarea publică a trecut 40 de combinații randate complet și 11 sonde API, fără scrieri.
+
 La 5 decembrie 2026 a fost publicată etapa HttpOnly/CSRF (`9986ddc`), fără migrări noi și fără rotația cheilor existente. Restaurarea fără rețea și comparația integrală a celor 37 de tabele au trecut. Chromium public a verificat 40 de combinații de pagină/lățime, numai cu citiri. Cele 271 de teste backend, 12 frontend și fluxurile complete izolate au trecut local; remote-ul nu a fost actualizat, conform regulilor repo-ului.
 
 Noua aplicație a fost publicată pe `shop.micutu.com` la 11 noiembrie 2026, după confirmarea proprietarului și trecerea CI pe Java 21 și 25. Migrarea V2–V6, cele 3 conturi, cele 16 achiziții și soldurile existente au fost verificate. Filtrarea originii, interfața și API-ul funcționează în producție.
@@ -66,7 +68,7 @@ Comparația, exportul CSV și verificatorul public au fost adăugate în aceast�
 5. Sesiune în cookie HttpOnly, împreună cu CSRF și SameSite=Strict — publicată și verificată la 5 decembrie 2026 (`9986ddc`). Transportul API Bearer este separat, credencialul vechi din browser este eliminat, iar schimbarea contului între taburi este verificată pe server și client. Durata/inactivitatea sesiunilor privilegiate rămân de revizuit.
 6. Verificarea eligibilității pentru premii costisitoare și recomandări, după activitate reală.
 7. Invitații cu limite configurabile și istoric de acordare a bonusurilor.
-8. Migrarea la Spring Boot 4.1.3 cu suport OSS activ — implementată și verificată local la 5 decembrie 2026 (`f20512a`), împreună cu Jackson 3, Security 7, Tomcat 11 și Flyway 12. Cele trei excepții Spring au fost eliminate. Repetiția pe schema live cu date sintetice a verificat upgrade-ul și revenirea, inclusiv JWT/MFA; publicarea este pregătită.
+8. Migrarea la Spring Boot 4.1.3 cu suport OSS activ — publicată și verificată la 5 decembrie 2026 (`b3f6281`), împreună cu Jackson 3, Security 7, Tomcat 11 și Flyway 12. Cele trei excepții Spring au fost eliminate. Upgrade-ul/revenirea au fost repetate cu date sintetice, inclusiv JWT/MFA. Cele 37 de tabele și istoricul Flyway au rămas identice la publicare; schema rămâne V15.
 
 Serviciul de email și regulile pentru acordarea premiilor vor fi alese înainte de activarea funcțiilor care depind de ele. Confirmarea prin email trebuie legată de accesul la beneficii, altfel conturile multiple pot exploata în continuare bonusul inițial.
 

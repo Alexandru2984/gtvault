@@ -1,11 +1,11 @@
 # Publicarea și operarea RewardHub
 
-Versiunea publicată folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
+Versiunea activă este `b3f6281` (Spring Boot 4.1.3), cu schema V15 și revenire la `9986ddc`. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
 
 
 ## Publicarea din 4 decembrie 2026
 
-Versiunea activă este `f18d611`, cu V1–V15 aplicate. A înlocuit `c866738` în același director de release, după CI verde pe Java 21 și 25. Frontendul a fost reconstruit cu catalogul public real. Repetiția migrării și revenirea la V9 au folosit schema live și date sintetice. Backupul complet a fost restaurat fără rețea și comparat înainte de migrarea live; după pornire, coloanele vechi din toate cele 25 de tabele au rămas identice. Au fost păstrate 3 conturi, 16 comenzi, 16 achiziții și 12 premii.
+Versiunea publicată atunci a fost `f18d611`, cu V1–V15 aplicate. A înlocuit `c866738` în același director de release, după CI verde pe Java 21 și 25. Frontendul a fost reconstruit cu catalogul public real. Repetiția migrării și revenirea la V9 au folosit schema live și date sintetice. Backupul complet a fost restaurat fără rețea și comparat înainte de migrarea live; după pornire, coloanele vechi din toate cele 25 de tabele au rămas identice. Au fost păstrate 3 conturi, 16 comenzi, 16 achiziții și 12 premii.
 
 Directorul existent de backup păstrează un singur set pentru revenirea acestei actualizări: `gtshop-predeploy.dump`, `backend.previous.jar`, `frontend.previous.tar.gz`, `REVISION.previous` și `config.previous.tar.gz`. Arhiva de configurație include fișierul privat, unitatea/drop-in-ul systemd și fișierele nginx ale proiectului. `deployment.json` și `verification.json` consemnează revizia, amprentele și verificările. Fișierele sunt restrânse la root. `MFA_SECRET` separat a fost generat în configurația privată înainte de prima activare 2FA.
 
@@ -13,7 +13,7 @@ Verificările publice Chromium au trecut fără scrieri API, iar health și SHA-
 
 ## Publicarea HttpOnly din 5 decembrie 2026
 
-Versiunea activă este `9986ddc`, în același director de release, cu schema V15. Nu s-au executat migrări și nu s-au rotit cheile JWT/MFA. Cele 37 de tabele au fost comparate integral după restaurarea izolată a dumpului și din nou după pornirea aplicației, înainte de reluarea scrierilor. Au rămas 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Setul unic din `/var/backups/gtshop` permite revenirea la `f18d611`.
+Versiunea publicată atunci a fost `9986ddc`, în același director de release, cu schema V15. Nu s-au executat migrări și nu s-au rotit cheile JWT/MFA. Cele 37 de tabele au fost comparate integral după restaurarea izolată a dumpului și din nou după pornirea aplicației, înainte de reluarea scrierilor. Au rămas 3 conturi, 16 comenzi, 16 achiziții și 12 premii. La această etapă, setul de revenire păstra `f18d611`; actualizarea platformei l-a înlocuit cu `9986ddc`.
 
 Verificările locale includ 271 de teste backend pe Java 25, cele 8 teste ale transportului după ajustarea filtrului, 12 teste frontend, 2 de tooling, lint, build, fluxurile Chromium complete, audit npm/OSV și Gitleaks. Remote-ul nu a fost modificat și CI nu a fost declanșat pentru aceste commituri. Verificarea publică a trecut 40 de combinații de pagină/lățime, cu zero scrieri API; cookie-ul CSRF și codurile 200/401/426 au fost confirmate.
 
@@ -21,13 +21,17 @@ Reload-ul de redeschidere a lăsat prima sondă pe un worker care încă răspun
 
 ## Actualizarea platformei Spring
 
-Spring Boot 4.1.3 (`f20512a`) este verificat local și pregătit pentru publicare. Sunt folosite Framework 7.0.11, Security 7.1.3, Tomcat 11.0.27, Hibernate 7.4.15, Flyway 12.4, Jackson 3.1.8 și springdoc 3.2.1. `spring.jackson.use-jackson2-defaults=true` păstrează opțiunile de serializare ale API-ului. JJWT păstrează Jackson 2 din BOM; nu se adaugă modulul Boot de compatibilitate Jackson 2. Commons Lang 3.21.0 rămâne fixat explicit peste versiunea din BOM.
+Spring Boot 4.1.3 este publicat ca `b3f6281`, după verificarea codului din `f20512a`. Sunt folosite Framework 7.0.11, Security 7.1.3, Tomcat 11.0.27, Hibernate 7.4.15, Flyway 12.4, Jackson 3.1.8 și springdoc 3.2.1. `spring.jackson.use-jackson2-defaults=true` păstrează opțiunile de serializare ale API-ului. JJWT păstrează Jackson 2 din BOM; nu se adaugă modulul Boot de compatibilitate Jackson 2. Commons Lang 3.21.0 rămâne fixat explicit peste versiunea din BOM.
 
 Nu există migrări noi. Verificarea izolată a pornit aplicația precedentă pe DDL-ul live și istoric Flyway, a creat doar date sintetice, a trecut la noua platformă și a revenit. A verificat cele 37 de tabele, JWT-ul existent, comanda, secretul MFA criptat/autentificarea TOTP și acceptarea noului JWT după revenire. În producție se compară și istoricul Flyway, pe lângă tabelele aplicației. Nu se rulează `repair`, `clean` sau modificări automate Hibernate.
 
 Păstrează configurația privată și cheile JWT/MFA. Confirmă mentenanța prin trei răspunsuri 503 consecutive, verifică dumpul prin restaurare fără rețea, apoi înlocuiește artefactele. După health și comparația integrală, redeschide API-ul și așteaptă trei răspunsuri 200 consecutive. Un worker nginx vechi poate răspunde tranzitoriu cu 503 după reload. Verificările publice rămân exclusiv citiri anonime, inclusiv randarea completă a rutei JS înainte de capturi.
 
 Au trecut local 271+2 teste pe Java 25, 273 pe Java 21, 12 frontend, 2 de tooling, lint și fluxurile complete Chromium. Inventarul OSV are 115 artefacte, fără rezultate raportate și fără excepții; auditul npm și Gitleaks au trecut. Nu s-au actualizat ramuri remote și CI nu a fost declanșat.
+
+Publicarea a verificat restaurarea fără rețea și păstrarea integrală a celor 37 de tabele ale aplicației plus istoricul Flyway, atât în dumpul restaurat, cât și după pornirea noii aplicații. Schema și toate rândurile au rămas identice. Configurația privată nu a fost modificată. `deployment.json` include comparațiile, reviziile, inventarul și dovada repetiției de upgrade/revenire. Setul curent permite revenirea la `9986ddc` și folosește același director de backup, fără serii noi de directoare.
+
+Chromium public a trecut 40 de combinații de pagină/lățime, cu randare JS completă și imagini decodate pentru capturi, plus light/dark. Cele 11 sonde GET pentru API-urile publice și controlul accesului au trecut; nu s-au testat scrieri în producție. Cookie-urile, modulele publice și hashurile artefactelor au fost verificate. Portul 8087 rămâne pe loopback, iar accesul direct la originea publică se închide fără răspuns HTTP.
 
 ## Verificare izolată
 
