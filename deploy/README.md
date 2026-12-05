@@ -1,6 +1,6 @@
 # Publicarea și operarea RewardHub
 
-Versiunea activă este `3d05e2d` (Spring Boot 4.1.3 și limite administrative), cu schema V15 și revenire la `b3f6281`. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
+Versiunea activă este `fa5425d` (Spring Boot 4.1.3, limite administrative și timeout-uri PostgreSQL), cu schema V15 și revenire la `3d05e2d`. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
 
 
 ## Publicarea din 4 decembrie 2026
@@ -123,6 +123,8 @@ Pentru un eșec înainte de redeschiderea API-ului, păstrează mentenanța și 
 După reluarea scrierilor, restaurarea unui dump vechi poate pierde comenzi sau activitate nouă. În acest caz, conservă starea curentă și alege remedierea înainte sau reconcilierea explicită a datelor. Revenirea numai la JAR-ul anterior nu inversează migrările Flyway.
 
 ## Limite PostgreSQL pentru conexiunile aplicației
+
+Publicat ca `fa5425d`, numai backendul, fără migrări sau schimbări de configurație privată/frontend. Au trecut 288 de teste backend și verificarea Chromium completă în baza sintetică. Backupul restaurat fără rețea și baza live au avut aceleași amprente pentru toate cele 38 de tabele înainte de redeschidere. Verificarea publică a trecut 40 de layouturi și 11 sonde API GET, fără scrieri. Setul existent permite revenirea la `3d05e2d`.
 
 Fiecare conexiune Hikari nouă execută `connection-init-sql`: `lock_timeout=5s`, `statement_timeout=10s`, `idle_in_transaction_session_timeout=15s`. Poolul păstrează limita existentă de 10 conexiuni și așteptarea de maximum 5 secunde pentru una liberă. Valorile nu sunt aplicate global și nu schimbă rolurile, baza sau celelalte aplicații de pe VPS. Așteptarea fără tranzacție nu închide conexiunile inactive din pool.
 

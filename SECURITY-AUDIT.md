@@ -16,6 +16,10 @@ Runbookul pentru valuri de 503/409 și revenire se află în `deploy/README.md`.
 
 Verificarea Chromium completă prin nginx a trecut cu noul JAR și PostgreSQL izolat, inclusiv autentificare/MFA, comenzi, solduri, izolarea conturilor și administrare. JAR-ul a fost inspectat: include limitele implicite, iar controllerele de probă din teste lipsesc. Frontendul aplicației nu este modificat în această etapă.
 
+Publicat ca `fa5425d`, în același release, cu revenire la `3d05e2d`. Backupul consistent din `/var/backups/gtshop` a fost restaurat fără rețea și comparat integral. Toate cele 38 de tabele, inclusiv istoricul Flyway, au rămas identice în restaurare și după pornirea aplicației, înainte de redeschidere. Schema rămâne V15, cu 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Configurația privată și frontendul publicat au rămas identice.
+
+Trei răspunsuri 200 consecutive au confirmat redeschiderea. Verificarea publică a trecut 40 de combinații de pagină/lățime și 11 sonde API GET, inclusiv cookie-ul CSRF, accesul anonim 401, clientul vechi 426 și hashurile modulelor. Nu s-au trimis scrieri de test producției. Originea HTTPS respinge accesul direct la API; HTTP redirecționează cu 301. Setul existent de backup a fost înlocuit, fără directoare suplimentare. Nu s-a făcut push și nu s-a declanșat CI.
+
 ## Corectarea verificării vizuale — 5 decembrie 2026
 
 Verificatorul temporar de publicare folosea un predicat asincron în `waitForFunction`. În versiunea Playwright folosită, un Promise poate încheia așteptarea înainte ca valoarea sa să devină adevărată: reproducerea `async () => false`, cu timeout de 300 ms, a întors `false` după 15 ms. Acest lucru permitea capturi ale HTML-ului SEO sau ale scheletului de încărcare, fără a proba randarea finală.
