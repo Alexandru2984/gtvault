@@ -68,7 +68,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (user == null || user.isBanned() || user.getTokenVersion() != claims.tokenVersion()) {
                     return;
                 }
-                sessions.accepts(claims).ifPresent(session -> {
+                boolean background = path.equals("/api/auth/session") || path.equals("/api/auth/csrf")
+                        || path.equals("/api/notifications/unread-count");
+                boolean expected = !browser || claims.sessionId().equals(request.getHeader(SessionCookies.SESSION_HEADER));
+                sessions.accepts(claims, user.isAdmin(), !background && expected).ifPresent(session -> {
+                    request.setAttribute(SessionService.EXPIRY_HEADER, session.expiresAt());
                     AuthUser principal = new AuthUser(user.getId(), user.getRole(), claims.sessionId(), session.mfaVerified());
                     // Rolul ADMIN se acorda numai sesiunilor confirmate cu al doilea factor.
                     String granted = user.isAdmin() && adminMfaRequired && !session.mfaVerified()
@@ -90,6 +94,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     "Sesiunea s-a schimbat. Verifică noul cont înainte de a repeta acțiunea."));
             return;
         }
+        Object expiry = request.getAttribute(SessionService.EXPIRY_HEADER);
+        if (expiry != null) response.setHeader(SessionService.EXPIRY_HEADER, expiry.toString());
         chain.doFilter(request, response);
     }
 }

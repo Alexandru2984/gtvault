@@ -216,17 +216,18 @@ public class AuthService {
 
     /** Invalideaza toate token-urile emise anterior pentru acest cont. */
     @Transactional
-    public AuthResponse logoutEverywhere(String userId, String userAgent, boolean mfaVerified) {
+    public AuthResponse logoutEverywhere(String userId, String sessionId, String userAgent, boolean mfaVerified) {
         UserProfile user = wallet.lock(userId);
+        var ceiling = sessions.rotationDeadline(user, sessionId);
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         sessions.revokeAll(userId);
-        var issued = sessions.issue(user, userAgent, mfaVerified && mfa.isEnabled(userId));
+        var issued = sessions.issue(user, userAgent, mfaVerified && mfa.isEnabled(userId), ceiling);
         return AuthResponse.ok("Toate celelalte sesiuni au fost deconectate.", issued.token(), issued.expiresAt(), UserSummary.of(user));
     }
 
     @Transactional
-    public AuthResponse changePassword(String userId, String currentPassword, String newPassword, String userAgent,
+    public AuthResponse changePassword(String userId, String sessionId, String currentPassword, String newPassword, String userAgent,
                                        boolean mfaVerified) {
         UserProfile user = wallet.lock(userId);
         if (user.getPassword() == null || !passwordEncoder.matches(currentPassword == null ? "" : currentPassword, user.getPassword())) {
@@ -236,11 +237,12 @@ public class AuthService {
         if (passwordEncoder.matches(newPassword, user.getPassword())) {
             throw ApiException.badRequest("Parola nouă trebuie să fie diferită de cea veche.");
         }
+        var ceiling = sessions.rotationDeadline(user, sessionId);
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         sessions.revokeAll(userId);
-        var issued = sessions.issue(user, userAgent, mfaVerified && mfa.isEnabled(userId));
+        var issued = sessions.issue(user, userAgent, mfaVerified && mfa.isEnabled(userId), ceiling);
         return AuthResponse.ok("Parola a fost schimbată. Celelalte sesiuni au fost deconectate.",
                 issued.token(), issued.expiresAt(), UserSummary.of(user));
     }

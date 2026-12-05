@@ -4,6 +4,7 @@ import { get, configureApi, withSessionLock, resetCsrf } from './api.js';
 const CHANGE_KEY = 'gt.auth-change';
 let generation = 0;
 let lastSignal = null;
+let expiryTimer = null;
 const channel = typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('rewardhub-session') : null;
 const listeners = new Map();
 
@@ -47,18 +48,41 @@ function removeLegacyCredential() {
 }
 removeLegacyCredential();
 
-export function loadSession() {
+export function loadSession({ expired = false } = {}) {
   const request = generation;
   return withSessionLock(async () => {
     if (generation !== request) return false;
     try {
       const auth = await get('/auth/session', { auth: false });
       if (generation !== request) return false;
-      if (auth.authenticated) startSession(auth, { broadcast: false });
-      else endSession(null, { broadcast: false });
+      const previous = state.sessionId;
+      if (auth.authenticated) {
+        startSession(auth, { broadcast: false });
+        if (previous && previous !== auth.sessionId) emit('account-change');
+      } else endSession(expired ? 'expired' : null, { broadcast: false });
       return auth.authenticated;
     } catch { return false; }
   });
+}
+
+function armExpiration() {
+  clearTimeout(expiryTimer);
+  if (!state.sessionId) return;
+  expiryTimer = setTimeout(async () => {
+    if (state.expiresAt > Date.now()) { armExpiration(); return; }
+    const owner = state.sessionId;
+    // Un alt tab poate fi activ. Verificarea serverului nu prelungește termenul.
+    try { await loadSession({ expired: true }); } catch { /* datele private se elimină și dacă verificarea nu poate porni */ }
+    if (state.sessionId === owner && state.expiresAt <= Date.now()) endSession('expired');
+  }, Math.max(0, Math.min(60_000, state.expiresAt - Date.now())));
+  expiryTimer?.unref?.();
+}
+
+function updateDeadline(value, owner) {
+  const expiry = Date.parse(value);
+  if (state.sessionId !== owner || !Number.isFinite(expiry)) return;
+  state.expiresAt = expiry;
+  armExpiration();
 }
 
 function clearAccountData() {
@@ -78,6 +102,7 @@ export function startSession(auth, { broadcast = true } = {}) {
   state.sessionId = auth.sessionId;
   state.expiresAt = Date.parse(auth.expiresAt) || 0;
   state.user = auth.user;
+  armExpiration();
   removeLegacyCredential();
   if (changed) {
     emit('session', state.user);
@@ -87,6 +112,8 @@ export function startSession(auth, { broadcast = true } = {}) {
 }
 
 export function endSession(reason, { broadcast = true } = {}) {
+  clearTimeout(expiryTimer);
+  expiryTimer = null;
   const had = !!state.sessionId;
   generation++;
   resetCsrf();
@@ -116,11 +143,12 @@ export async function syncSession() {
 }
 
 configureApi({
-  getSession: () => (isAuthed() ? state.sessionId : null),
+  getSession: () => state.sessionId,
   unauthorized: () => endSession('expired'),
   changed: () => { syncSession(); },
   authenticated: startSession,
   loggedOut: () => endSession(),
+  deadline: updateDeadline,
 });
 
 function receiveSignal(value) {

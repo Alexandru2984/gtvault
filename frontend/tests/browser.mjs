@@ -257,6 +257,37 @@ try {
   }, webAuth.sessionId);
   assert.equal(rejected.status, 403);
   assert.equal(rejected.error, 'CSRF_INVALID');
+
+  // Expirarea elimină și paginile private, și secțiunile personale din paginile publice.
+  const expiryContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  await paceApi(expiryContext);
+  await expiryContext.addCookies(await context.cookies());
+  const expiryPage = await expiryContext.newPage();
+  observe(expiryPage);
+  const expirePage = async () => {
+    await expiryPage.waitForLoadState('networkidle');
+    await expiryPage.route('**/RewardHub/api/auth/session', (route) => route.fulfill({ json: { authenticated: false } }));
+    await expiryContext.clearCookies({ name: 'rh-session' });
+    await expiryPage.evaluate(async () => {
+      const { state, startSession } = await import('/js/store.js');
+      startSession({ sessionId: state.sessionId, user: state.user, expiresAt: new Date(Date.now() + 50).toISOString() }, { broadcast: false });
+    });
+  };
+  await expiryPage.goto(origin + '/profil');
+  await expiryPage.getByRole('heading', { name: 'Tester Browser', exact: true }).waitFor();
+  await expirePage();
+  await expiryPage.waitForURL(/\/autentificare/);
+  assert.ok(!(await expiryPage.locator('#main').textContent()).includes('Tester Browser'));
+  await expiryPage.unroute('**/RewardHub/api/auth/session');
+  await expiryContext.addCookies(await context.cookies());
+  await expiryPage.goto(origin + '/wordle');
+  await expiryPage.locator('[data-wordle-history]').waitFor();
+  await expirePage();
+  await expiryPage.waitForFunction(() => !document.querySelector('[data-wordle-history]'));
+  assert.equal(new URL(expiryPage.url()).pathname, '/wordle');
+  assert.equal(await expiryPage.evaluate(async () => (await import('/js/store.js')).state.user), null);
+  await expiryContext.close();
+
   await page.locator('[data-wish]').first().click();
   await page.waitForFunction(() => document.querySelector('[data-wish]')?.getAttribute('aria-pressed') === 'true');
   const goalSaved = page.waitForResponse((r) => r.url().endsWith('/user/saving-goal') && r.request().method() === 'PUT');

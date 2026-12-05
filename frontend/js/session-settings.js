@@ -16,6 +16,7 @@ export async function sessionSettings(root, { signal, alive }) {
     if (disposed || !alive() || request !== generation || state.sessionId !== token) return;
     mount(root, html`<h2 class="card-title">${icon('shield')} Sesiuni active</h2>
       <p class="small muted">Maximum ${data.max} autentificări simultane. O autentificare nouă închide cea mai veche sesiune dacă ai atins limita. Dispozitivul este estimat din browser.</p>
+      ${state.user?.role === 'ADMIN' ? html`<p class="small muted">Sesiunile de administrator expiră după 15 minute fără activitate sau după cel mult 8 ore. Continuarea cere o nouă autentificare.</p>` : ''}
       <div class="stack">${join(data.items || [], (s) => html`<article class="stack stack-sm">
         <div class="row row-between"><strong>${s.device}</strong>${s.current ? html`<span class="tag tag-brand">Sesiunea curentă</span>` : ''}</div>
         <p class="small muted">Conectat ${dateTime(s.createdAt)}<br>Ultima utilizare ${dateTime(s.lastSeenAt)}<br>Expiră ${dateTime(s.expiresAt)}</p>

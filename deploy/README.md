@@ -33,6 +33,16 @@ Publicarea a verificat restaurarea fără rețea și păstrarea integrală a cel
 
 Chromium public a trecut 40 de combinații de pagină/lățime, cu randare JS completă și imagini decodate pentru capturi, plus light/dark. Cele 11 sonde GET pentru API-urile publice și controlul accesului au trecut; nu s-au testat scrieri în producție. Cookie-urile, modulele publice și hashurile artefactelor au fost verificate. Portul 8087 rămâne pe loopback, iar accesul direct la originea publică se închide fără răspuns HTTP.
 
+## Limitele sesiunilor administrative
+
+Implementarea verificată local limitează ADMIN la 8 ore și 15 minute fără activitate, pentru cookie și Bearer. Nu adaugă migrări: folosește `created_at`, `last_seen_at` și `expires_at`; schema rămâne V15. Sesiunile vechi sunt supuse acelorași verificări la următoarea cerere. Pot necesita reconectare imediat dacă au depășit limita. Pentru conturile obișnuite durata nu este modificată.
+
+Bootstrapul, CSRF și pollingul notificărilor nu prelungesc inactivitatea. Activitatea se înregistrează cel mult o dată pe minut pentru ADMIN. Browserul transmite pulsuri `POST /api/auth/activity` numai după interacțiuni, cu CSRF, identificatorul așteptat și limitare de rată. Backendul revalidează după blocarea registrului; un puls întârziat nu poate reactiva o sesiune expirată. Logout-all și schimbarea parolei nu resetează plafonul de opt ore al autentificării administrative.
+
+`X-Session-Expires-At` este termenul efectiv și este expus și clienților Bearer din originile CORS deja permise. Răspunsul Bearer de login păstrează expirarea absolută în JSON; clienții trebuie să respecte și inactivitatea și răspunsul 401. Metadatele browserului/bootstrapului folosesc termenul efectiv; cookie-ul HttpOnly păstrează expirarea absolută. Clientul elimină starea și DOM-ul privat la expirare, iar activitatea din alt tab este verificată fără resetarea paginii. Reîncarcă taburile vechi pentru noua logică a interfeței.
+
+Verificările locale au trecut 283 de teste backend pe Java 25, 16 frontend, 2 de tooling, lint și fluxurile complete Chromium. Testele simulează expirarea exclusiv pe conturi sintetice și verifică profilul, secțiunile private Wordle, cookie-urile și rotațiile. Producția se verifică prin citiri anonime, comparații și restaurarea izolată a backupului; nu prin modificarea sesiunilor reale ca fixture-uri. Remote-ul nu este actualizat și nu se declanșează CI.
+
 ## Verificare izolată
 
 Sunt necesare Java 21 sau 25, Maven, Docker, Node 24, nginx, Python 3, curl și OpenSSL.

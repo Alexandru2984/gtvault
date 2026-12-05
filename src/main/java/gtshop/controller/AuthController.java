@@ -66,7 +66,7 @@ public class AuthController {
     @RateLimit(name = "logout-all", limit = 5, windowSeconds = 3600)
     public AuthResponse logoutAll(HttpServletRequest http) {
         var user = currentUser.require();
-        return authService.logoutEverywhere(user.id(), http.getHeader("User-Agent"), user.mfa());
+        return authService.logoutEverywhere(user.id(), user.sessionId(), http.getHeader("User-Agent"), user.mfa());
     }
 
     @PostMapping("/password")
@@ -74,8 +74,15 @@ public class AuthController {
     @RateLimit(name = "password-change", limit = 5, windowSeconds = 900)
     public AuthResponse changePassword(@Valid @RequestBody PasswordChangeRequest request, HttpServletRequest http) {
         var user = currentUser.require();
-        return authService.changePassword(user.id(), request.currentPassword(), request.newPassword(),
+        return authService.changePassword(user.id(), user.sessionId(), request.currentPassword(), request.newPassword(),
                 http.getHeader("User-Agent"), user.mfa());
+    }
+
+    @PostMapping("/activity")
+    @RateLimit(name = "session-activity", limit = 30, windowSeconds = 60)
+    public Map<String, Object> activity() {
+        currentUser.require();
+        return Map.of("success", true);
     }
 
     @GetMapping("/sessions")

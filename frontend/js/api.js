@@ -18,17 +18,19 @@ let onUnauthorized = () => {};
 let onChanged = () => {};
 let onAuthenticated = () => {};
 let onLoggedOut = () => {};
+let onDeadline = () => {};
 let csrfProvider = null;
 let csrfPending = null;
 const cartWrites = new Map();
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export function configureApi({ getSession, unauthorized, changed = () => {}, authenticated = () => {}, loggedOut = () => {}, csrf = null }) {
+export function configureApi({ getSession, unauthorized, changed = () => {}, authenticated = () => {}, loggedOut = () => {}, deadline = () => {}, csrf = null }) {
   sessionProvider = getSession;
   onUnauthorized = unauthorized;
   onChanged = changed;
   onAuthenticated = authenticated;
   onLoggedOut = loggedOut;
+  onDeadline = deadline;
   csrfProvider = csrf;
   csrfPending = null;
 }
@@ -136,6 +138,8 @@ async function sendRequest(path, { method, body, signal, idempotencyKey }, owner
       csrfPending = null;
       onLoggedOut();
     }
+    const deadline = res.headers.get('X-Session-Expires-At');
+    if (owner && deadline && sessionProvider() === owner) onDeadline(deadline, owner);
     return data;
   }
   const code = data?.error || `HTTP_${res.status}`;

@@ -18,7 +18,7 @@ public record AuthResponse(boolean success, String message, String token, Instan
         return new AuthResponse(true, "Introdu codul din aplicația de autentificare.", null, null, null, true, challenge, null);
     }
 
-    public AuthResponse browser(String id) {
-        return new AuthResponse(success, message, null, expiresAt, user, mfaRequired, challenge, id);
+    public AuthResponse browser(String id, Instant deadline) {
+        return new AuthResponse(success, message, null, deadline, user, mfaRequired, challenge, id);
     }
 }

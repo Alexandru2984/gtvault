@@ -119,6 +119,7 @@ public class SecurityConfig {
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key", "X-Session-Transport", "X-Session-ID", "X-XSRF-TOKEN"));
         configuration.setAllowCredentials(false);
+        configuration.setExposedHeaders(List.of(gtshop.service.SessionService.EXPIRY_HEADER));
         configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", configuration);

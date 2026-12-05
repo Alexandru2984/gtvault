@@ -54,8 +54,14 @@ public class JwtTokenProvider {
     public record TokenClaims(String userId, int tokenVersion, String sessionId) {}
 
     public IssuedToken generateToken(String userId, int tokenVersion) {
+        return generateToken(userId, tokenVersion, null);
+    }
+
+    public IssuedToken generateToken(String userId, int tokenVersion, Instant expiryCeiling) {
         Instant now = Instant.now();
         Instant expiry = now.plusMillis(jwtExpirationMs);
+        if (expiryCeiling != null && expiryCeiling.isBefore(expiry)) expiry = expiryCeiling;
+        if (!expiry.isAfter(now)) throw new IllegalArgumentException("Sesiunea nu mai poate fi prelungită.");
         String id = UUID.randomUUID().toString();
         String token = Jwts.builder()
                 .id(id)

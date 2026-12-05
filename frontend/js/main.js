@@ -195,6 +195,16 @@ async function renderNotifMenu() {
 let installPrompt = null;
 
 function bindGlobal() {
+  let activityOwner = null;
+  let lastActivity = 0;
+  const activity = (event) => {
+    if (!event.isTrusted || document.visibilityState !== 'visible' || !isAuthed() || state.user?.role !== 'ADMIN') return;
+    if (activityOwner !== state.sessionId) { activityOwner = state.sessionId; lastActivity = 0; }
+    if (Date.now() - lastActivity < 60_000) return;
+    lastActivity = Date.now();
+    post('/auth/activity').catch(() => {});
+  };
+  for (const event of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(event, activity, { passive: true });
   on(document, 'click', '[data-compare]', (event, button) => {
     event.preventDefault();
     const ids = toggleCompared(button.dataset.compare);
@@ -309,9 +319,11 @@ function bindStore() {
     pill.classList.add('is-bump');
   });
   onStore('expired', () => {
+    qs('#main')?.replaceChildren();
     toast('Sesiunea a expirat. Intră din nou în cont.', { icon: '🔐', type: 'error' });
     const meta = currentRoute()?.route?.meta;
     if (meta?.auth) navigate(`/autentificare?next=${enc(location.pathname + location.search)}`, { replace: true });
+    else reload();
   });
 }
 
