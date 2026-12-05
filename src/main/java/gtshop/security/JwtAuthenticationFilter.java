@@ -14,6 +14,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
+import gtshop.web.GlobalExceptionHandler;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -31,15 +34,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final boolean adminMfaRequired;
     private final SessionCookies cookies;
     private final tools.jackson.databind.ObjectMapper json;
+    private final GlobalExceptionHandler errors;
 
     public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, UserRepository userRepository, SessionService sessions,
-                                   AppProperties props, SessionCookies cookies, tools.jackson.databind.ObjectMapper json) {
+                                   AppProperties props, SessionCookies cookies, tools.jackson.databind.ObjectMapper json,
+                                   GlobalExceptionHandler errors) {
         this.tokenProvider = tokenProvider;
         this.userRepository = userRepository;
         this.sessions = sessions;
         this.adminMfaRequired = props.isAdminMfaRequired();
         this.cookies = cookies;
         this.json = json;
+        this.errors = errors;
     }
 
     @Override
@@ -62,26 +68,38 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         boolean browser = cookies.browser(request);
         String token = browser ? cookies.token(request) : header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
-        if (token != null) {
-            tokenProvider.parse(token).ifPresent(claims -> {
-                UserProfile user = userRepository.findById(claims.userId()).orElse(null);
-                if (user == null || user.isBanned() || user.getTokenVersion() != claims.tokenVersion()) {
-                    return;
-                }
-                boolean background = path.equals("/api/auth/session") || path.equals("/api/auth/csrf")
-                        || path.equals("/api/notifications/unread-count");
-                boolean expected = !browser || claims.sessionId().equals(request.getHeader(SessionCookies.SESSION_HEADER));
-                sessions.accepts(claims, user.isAdmin(), !background && expected).ifPresent(session -> {
-                    request.setAttribute(SessionService.EXPIRY_HEADER, session.expiresAt());
-                    AuthUser principal = new AuthUser(user.getId(), user.getRole(), claims.sessionId(), session.mfaVerified());
-                    // Rolul ADMIN se acorda numai sesiunilor confirmate cu al doilea factor.
-                    String granted = user.isAdmin() && adminMfaRequired && !session.mfaVerified()
-                            ? UserProfile.ROLE_USER : user.getRole();
-                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + granted));
-                    var auth = new UsernamePasswordAuthenticationToken(principal, null, authorities);
-                    SecurityContextHolder.getContext().setAuthentication(auth);
+        try {
+            if (token != null) {
+                tokenProvider.parse(token).ifPresent(claims -> {
+                    UserProfile user = userRepository.findById(claims.userId()).orElse(null);
+                    if (user == null || user.isBanned() || user.getTokenVersion() != claims.tokenVersion()) {
+                        return;
+                    }
+                    boolean background = path.equals("/api/auth/session") || path.equals("/api/auth/csrf")
+                            || path.equals("/api/notifications/unread-count");
+                    boolean expected = !browser || claims.sessionId().equals(request.getHeader(SessionCookies.SESSION_HEADER));
+                    sessions.accepts(claims, user.isAdmin(), !background && expected).ifPresent(session -> {
+                        request.setAttribute(SessionService.EXPIRY_HEADER, session.expiresAt());
+                        AuthUser principal = new AuthUser(user.getId(), user.getRole(), claims.sessionId(), session.mfaVerified());
+                        // Rolul ADMIN se acorda numai sesiunilor confirmate cu al doilea factor.
+                        String granted = user.isAdmin() && adminMfaRequired && !session.mfaVerified()
+                                ? UserProfile.ROLE_USER : user.getRole();
+                        var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + granted));
+                        var auth = new UsernamePasswordAuthenticationToken(principal, null, authorities);
+                        SecurityContextHolder.getContext().setAuthentication(auth);
+                    });
                 });
-            });
+            }
+        } catch (DataAccessException | TransactionException ex) {
+            // Fara autentificare partiala si fara mesajele/cauzele SQL in raspuns ori log.
+            SecurityContextHolder.clearContext();
+            var failure = errors.handleDatabaseUnavailable(ex);
+            response.setStatus(failure.getStatusCode().value());
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            response.setHeader("Retry-After", failure.getHeaders().getFirst("Retry-After"));
+            json.writeValue(response.getOutputStream(), failure.getBody());
+            return;
         }
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (browser && auth != null && auth.getPrincipal() instanceof AuthUser user

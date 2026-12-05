@@ -2,6 +2,20 @@
 
 Evaluare începută la 11 noiembrie 2026, actualizată la 5 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
 
+## Limitarea operațiilor PostgreSQL — 5 decembrie 2026
+
+Timeout-ul nginx nu garanta oprirea operațiilor SQL, iar poolul limita numai numărul conexiunilor și așteptarea pentru una liberă. Fiecare conexiune nouă primește acum `lock_timeout=5s`, `statement_timeout=10s` și `idle_in_transaction_session_timeout=15s`, prin inițializarea Hikari. Nu sunt schimbate setările globale PostgreSQL, rolurile sau celelalte aplicații de pe VPS. Nu există migrare de schemă. Limitele sunt per statement/obținere de lock, nu un termen total al cererii. [PostgreSQL](https://www.postgresql.org/docs/18/runtime-config-client.html#RUNTIME-CONFIG-CLIENT-STATEMENT), [HikariCP](https://github.com/brettwooldridge/HikariCP#configuration-knobs-baby).
+
+Timeout-urile și indisponibilitatea conexiunilor primesc 503 `SERVICE_BUSY`, cu un cod de corelare și fără mesaje ori cauze SQL. Conflictele de lock din operații păstrează 409 `BUSY`. A fost acoperit și SQLSTATE `55P03`, lăsat neclasificat de traducătorul JDBC implicit. Un eșec al bazei în filtrul de autentificare elimină identitatea parțială și oprește cererea cu 503. Nicio scriere nu este repetată automat; un rezultat necunoscut în apropierea commitului trebuie verificat înainte de repetarea manuală.
+
+Suita completă a trecut 288 de teste backend pe Java 25. Cele cinci teste noi verifică setările a două conexiuni distincte și faptul că o conexiune directă păstrează valorile serverului; anularea reală la 10 secunde; rollbackul soldului și registrului deja scrise; anularea unui lock; blocarea autentificării la 5 secunde fără executarea mutației; terminarea unei tranzacții inactive și funcționarea cererilor următoare. Testul de redacție include erori de timeout și SQL neclasificat. Toate folosesc PostgreSQL izolat și date sintetice, iar endpointurile de probă există numai în codul testelor.
+
+Revizuirea CISO urmărește epuizarea poolului prin interogări/blocaje, tranzacțiile financiare parțiale și repetarea unei operații cu rezultat necunoscut. Primele două sunt acoperite de anulări și rollback; ultima păstrează verificarea manuală și idempotency pentru checkout. O compromitere completă a backendului păstrează aria de impact documentată anterior; aceste limite nu împiedică executarea de SQL de către un backend deja compromis. ALE și MTTD nu sunt măsurate. Evenimentele de indisponibilitate au coduri de corelare, dar alerta automată rămâne restantă.
+
+Runbookul pentru valuri de 503/409 și revenire se află în `deploy/README.md`. Repetiția efectivă a anulat debitări sub timeout și a confirmat recuperarea, fără reluări automate. Revenirea fără migrări se face prin aplicația precedentă dacă amprentele datelor sunt identice; dumpul vechi nu se restaurează după reluarea scrierilor. Nu se introduc furnizori externi sau schimbări de chei. Cerințele de notificare, contractele și contactul operatorului rămân cele documentate anterior. Testarea capacității sub încărcare rămâne necesară.
+
+Verificarea Chromium completă prin nginx a trecut cu noul JAR și PostgreSQL izolat, inclusiv autentificare/MFA, comenzi, solduri, izolarea conturilor și administrare. JAR-ul a fost inspectat: include limitele implicite, iar controllerele de probă din teste lipsesc. Frontendul aplicației nu este modificat în această etapă.
+
 ## Corectarea verificării vizuale — 5 decembrie 2026
 
 Verificatorul temporar de publicare folosea un predicat asincron în `waitForFunction`. În versiunea Playwright folosită, un Promise poate încheia așteptarea înainte ca valoarea sa să devină adevărată: reproducerea `async () => false`, cu timeout de 300 ms, a întors `false` după 15 ms. Acest lucru permitea capturi ale HTML-ului SEO sau ale scheletului de încărcare, fără a proba randarea finală.
@@ -97,6 +111,7 @@ Prima încercare de mentenanță s-a oprit înainte de backup/migrare: Cloudflar
 | SEC-38 | P1 | Platforma Spring 3.5 nu mai avea suport OSS, iar trei avertizări necesitau excepții condiționate | Boot 4.1.3 și biblioteci compatibile publicate ca `b3f6281`; 115 artefacte runtime scanate fără constatări și fără excepții. Upgrade/revenire, contracte API și domeniu public verificate |
 | SEC-39 | P1 | Sesiunile administrative aveau durata generală de șapte zile, fără expirare inactivă | Limită server de 8 ore/15 minute, polling exclus din activitate, JWT-uri noi plafonate și rotații fără resetarea limitei. Publicat ca `3d05e2d`, verificat prin 10 teste suplimentare |
 | SEC-40 | P2 | La expirare, paginile publice puteau păstra secțiuni private; redirecționarea păstra DOM-ul până la încărcarea modulului nou | Cronometru cu verificare server, eliminarea imediată a DOM-ului privat și rerandarea rutelor publice. Regresii în Chromium pentru profil și istoricul Wordle |
+| SEC-41 | P2 | Interogările și lockurile puteau continua după timeout-ul HTTP, ocupând conexiuni sau păstrând tranzacții deschise | Limite per conexiune 5s/10s/15s, răspunsuri controlate și rollback verificat prin cinci teste noi. Testarea capacității și alertarea rămân restante |
 
 ### Dependențe și secrete
 

@@ -24,12 +24,20 @@ class ErrorLoggingTest {
             GlobalExceptionHandler handler = new GlobalExceptionHandler();
             var conflict = handler.handleIntegrity(new DataIntegrityViolationException(PRIVATE, new SQLException(PRIVATE)));
             var failure = handler.handleGeneric(new IllegalStateException(PRIVATE, new SQLException(PRIVATE)));
+            var unavailable = handler.handleDatabaseUnavailable(new org.springframework.dao.QueryTimeoutException(
+                    PRIVATE, new SQLException(PRIVATE)));
+            var lock = handler.handleUncategorizedSql(new org.springframework.jdbc.UncategorizedSQLException(
+                    PRIVATE, PRIVATE, new SQLException(PRIVATE, "55P03")));
 
             assertThat(conflict.getStatusCode().value()).isEqualTo(409);
             assertThat(failure.getStatusCode().value()).isEqualTo(500);
+            assertThat(unavailable.getStatusCode().value()).isEqualTo(503);
+            assertThat(lock.getStatusCode().value()).isEqualTo(409);
             assertThat(conflict.getBody().toString()).doesNotContain(PRIVATE);
             assertThat(failure.getBody().toString()).doesNotContain(PRIVATE);
-            assertThat(appender.list).hasSize(2).allSatisfy(event -> {
+            assertThat(unavailable.getBody().toString()).doesNotContain(PRIVATE);
+            assertThat(lock.getBody().toString()).doesNotContain(PRIVATE);
+            assertThat(appender.list).hasSize(3).allSatisfy(event -> {
                 assertThat(event.getFormattedMessage()).doesNotContain(PRIVATE);
                 assertThat(event.getThrowableProxy()).isNull();
             });

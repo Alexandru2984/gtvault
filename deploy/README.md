@@ -118,9 +118,21 @@ Pentru V7–V8, registrul de sesiuni și preferințele sunt tabele noi. Înainte
 
 ## Revenire în caz de eșec
 
-Pentru un eșec înainte de redeschiderea API-ului, păstrează mentenanța, oprește aplicația nouă și restaurează baza, unitatea și vhost-ul din același punct de backup. Verifică aplicația precedentă înainte de redeschidere.
+Pentru un eșec înainte de redeschiderea API-ului, păstrează mentenanța și oprește aplicația nouă. Fără migrări și cu amprentele datelor identice, revino numai la aplicația și configurația precedente. Dacă schema ori datele diferă, investighează înainte de restaurare și confirmă compatibilitatea versiunii vechi. Verifică aplicația precedentă înainte de redeschidere.
 
 După reluarea scrierilor, restaurarea unui dump vechi poate pierde comenzi sau activitate nouă. În acest caz, conservă starea curentă și alege remedierea înainte sau reconcilierea explicită a datelor. Revenirea numai la JAR-ul anterior nu inversează migrările Flyway.
+
+## Limite PostgreSQL pentru conexiunile aplicației
+
+Fiecare conexiune Hikari nouă execută `connection-init-sql`: `lock_timeout=5s`, `statement_timeout=10s`, `idle_in_transaction_session_timeout=15s`. Poolul păstrează limita existentă de 10 conexiuni și așteptarea de maximum 5 secunde pentru una liberă. Valorile nu sunt aplicate global și nu schimbă rolurile, baza sau celelalte aplicații de pe VPS. Așteptarea fără tranzacție nu închide conexiunile inactive din pool.
+
+Limita de 10 secunde se aplică fiecărui statement, iar cea de 5 secunde fiecărei obțineri de lock. Nu reprezintă un termen total al cererii HTTP. O tranzacție deschisă și inactivă 15 secunde pierde conexiunea, iar PostgreSQL anulează modificările neconfirmate. Conexiunile recreate primesc aceleași limite. Conexiunea Flyway folosește același pool: o migrare viitoare mai lungă necesită o repetiție și o fereastră de mentenanță, cu limitele evaluate explicit.
+
+Un timeout de statement sau o conexiune indisponibilă produce 503 `SERVICE_BUSY`, cu un cod de corelare fără SQL sau valori personale. Conflictele de lock din operații rămân 409 `BUSY`; un blocaj la verificarea sesiunii produce 503 și nu permite continuarea ca utilizator autentificat parțial. Clientul nu repetă automat scrierile. Verifică rezultatul unei operații înaintea repetării manuale: pierderea conexiunii în apropierea commitului poate lăsa rezultatul necunoscut clientului.
+
+La un val de 503/409, verifică health și frecvența evenimentului `Database operation unavailable`, apoi numărul tranzacțiilor active și vârsta lor din `pg_stat_activity`, fără textul interogărilor sau parametri. Corelează identificatorii erorilor cu locul din cod și verifică soldurile/registrul/comenzile. Nu mări automat limitele și nu relansa comenzi. Dacă regresia a început la publicare, folosește mentenanța și procedura de revenire de mai sus. Alertarea automată și măsurarea timpului de detectare rămân restante.
+
+Repetiția izolată acoperă o debitare și o înregistrare în registru deja trimise bazei, urmate de anularea statementului ori a lockului: ambele dispar prin rollback. Un lock pe sesiune refuză cererea înainte de debitare. O conexiune inactivă în tranzacție este terminată fără păstrarea schimbării neconfirmate; cererile următoare funcționează. Testele folosesc exclusiv PostgreSQL separat și conturi sintetice.
 
 ## Administratori
 

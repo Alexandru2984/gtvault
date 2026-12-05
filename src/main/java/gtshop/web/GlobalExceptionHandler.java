@@ -8,14 +8,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -107,6 +113,27 @@ public class GlobalExceptionHandler {
             ObjectOptimisticLockingFailureException.class})
     public ResponseEntity<Map<String, Object>> handleLock(Exception ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body("BUSY", "Operațiune în curs. Reîncearcă în câteva secunde."));
+    }
+
+    @ExceptionHandler({QueryTimeoutException.class, DataAccessResourceFailureException.class,
+            TransientDataAccessResourceException.class, CannotCreateTransactionException.class,
+            TransactionTimedOutException.class})
+    public ResponseEntity<Map<String, Object>> handleDatabaseUnavailable(Exception ex) {
+        String errorId = SafeLog.failure(log, "Database operation unavailable", ex);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "3")
+                .body(body("SERVICE_BUSY", "Serviciul este ocupat temporar. Verifică rezultatul înainte să reîncerci. Cod: " + errorId));
+    }
+
+    @ExceptionHandler(UncategorizedSQLException.class)
+    public ResponseEntity<Map<String, Object>> handleUncategorizedSql(UncategorizedSQLException ex) {
+        // Traducatorul JDBC implicit nu clasifica lock_not_available (55P03) din PostgreSQL.
+        String state = ex.getSQLException().getSQLState();
+        if ("55P03".equals(state)) return handleLock(ex);
+        if ("57014".equals(state) || "25P03".equals(state) || (state != null && state.startsWith("08"))) {
+            return handleDatabaseUnavailable(ex);
+        }
+        return handleGeneric(ex);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
