@@ -30,7 +30,7 @@ const rules = {
 };
 
 export default [
-  { ignores: ['target/**', 'node_modules/**', 'test-results/**'] },
+  { ignores: ['target/**', 'node_modules/**', 'test-results/**', 'output/playwright/**'] },
   {
     files: ['frontend/js/**/*.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: globals.browser },
@@ -51,5 +51,10 @@ export default [
     files: ['frontend/scripts/**/*.mjs', 'scripts/**/*.mjs', 'eslint.config.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: globals.node },
     rules,
+  },
+  {
+    // Verificarea publică rulează în Node și trimite funcții pentru execuție în pagină.
+    files: ['frontend/scripts/public-check.mjs', 'frontend/scripts/rendered-page.mjs'],
+    languageOptions: { globals: globals.browser },
   },
 ];

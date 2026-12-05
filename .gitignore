@@ -78,3 +78,4 @@ gt-shop-exploded/
 .coverage
 node_modules/
 test-results/
+output/playwright/

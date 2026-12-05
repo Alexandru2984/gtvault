@@ -47,6 +47,12 @@ Publicarea limitelor a păstrat toate cele 37 de tabele și istoricul Flyway, ve
 
 Verificarea publică a trecut 40 de combinații randate complet, 11 sonde GET, cookie-urile și hashurile modulelor. Testele de expirare, activitate și rotație au folosit numai baze și conturi sintetice. Un tab administrativ vechi trebuie reîncărcat pentru noul cronometru; serverul refuză imediat sesiunile care au depășit limita. Nu se restaurează automat un dump după reluarea scrierilor.
 
+## Verificarea publică repetabilă
+
+După redeschiderea API-ului rulează `npm run check:public` din repo. Comanda verifică domeniul public prin citiri anonime, pentru 40 de combinații de pagină/lățime și 11 sonde API. Nu este adăugată workflow-ului CI, astfel încât rulările obișnuite de CI nu trimit trafic către producție. Orice tentativă de modificare a API-ului este blocată și provoacă eșecul verificării.
+
+Randarea se verifică printr-un predicat sincron. Importul routerului este așteptat separat; un predicat `async` în `waitForFunction` nu constituie o dovadă că pagina s-a randat. Capturile verifică și imaginile decodate, iar verificările includ titlurile, lipsa scheletelor și overflow-ului, politica CSRF, răspunsurile 401/426 și hashurile modulelor servite. Dovezile sunt salvate în `output/playwright/public/`, exclus din Git. Verificarea corectată din 5 decembrie a trecut integral, fără operații de modificare a API-ului.
+
 ## Verificare izolată
 
 Sunt necesare Java 21 sau 25, Maven, Docker, Node 24, nginx, Python 3, curl și OpenSSL.

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "check:frontend": "node frontend/scripts/check.mjs",
+    "check:public": "node frontend/scripts/public-check.mjs",
     "lint": "eslint --max-warnings 0 .",
     "test:frontend": "node --test frontend/tests/*.test.mjs",
     "test:tooling": "node --test scripts/*.test.mjs",

@@ -2,6 +2,16 @@
 
 Evaluare începută la 11 noiembrie 2026, actualizată la 5 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
 
+## Corectarea verificării vizuale — 5 decembrie 2026
+
+Verificatorul temporar de publicare folosea un predicat asincron în `waitForFunction`. În versiunea Playwright folosită, un Promise poate încheia așteptarea înainte ca valoarea sa să devină adevărată: reproducerea `async () => false`, cu timeout de 300 ms, a întors `false` după 15 ms. Acest lucru permitea capturi ale HTML-ului SEO sau ale scheletului de încărcare, fără a proba randarea finală.
+
+Remedierea persistentă este în `frontend/scripts/rendered-page.mjs:4`: importul modulului se așteaptă separat, iar predicatul de polling întoarce sincron un boolean, verificat explicit. `frontend/scripts/public-check.mjs` confirmă și titlul paginii, eliminarea scheletelor, imaginile decodate și lipsa overflow-ului. Blochează orice metodă de modificare a API-ului și eșuează dacă a fost încercată o asemenea cerere. Verificarea manuală prin Playwright CLI și sonda nouă au confirmat interfața randată.
+
+Comanda repetabilă este `npm run check:public`. Cele 40 de combinații de pagină/lățime și cele 11 sonde GET au trecut din nou; cookie-ul CSRF, accesul anonim 401, clientul vechi 426 și hashurile modulelor sunt valide. Dovezile noi, inclusiv capturile light/dark/mobile, sunt în `output/playwright/public/`. Lint, cele 16 teste frontend, cele 2 teste de tooling și verificarea celor 52 de module au trecut. Nicio rută sau bibliotecă a aplicației publicate nu a fost modificată în această corecție a verificatorului.
+
+Revizuirea JavaScript a urmărit și stocarea credentialelor, inserțiile DOM și semnalele dintre taburi: credentialul rămâne HttpOnly, semnalele persistente conțin numai un nonce, iar template-urile escapează valorile înaintea inserării. Referințele skillului utilizat acoperă frontendul JavaScript; verificările backendului Java rămân cele documentate în etapele Spring și sesiuni.
+
 ## Durata sesiunilor administrative — 5 decembrie 2026
 
 Sesiunile ADMIN au acum maximum 8 ore și expiră după 15 minute fără activitate. Implementarea este publicată ca `3d05e2d` și verificată pe VPS. Conturile obișnuite păstrează politica existentă. Termenul este verificat server-side, pentru cookie și Bearer, inclusiv pe sesiunile vechi folosind `created_at` și `last_seen_at`. Tokenurile administrative noi sunt limitate și în JWT. Nu există migrare de schemă sau chei noi.
