@@ -4,7 +4,7 @@ Evaluare începută la 11 noiembrie 2026, actualizată la 5 decembrie 2026. Oper
 
 ## Durata sesiunilor administrative — 5 decembrie 2026
 
-Sesiunile ADMIN au acum maximum 8 ore și expiră după 15 minute fără activitate. Implementarea este verificată local și pregătită pentru publicare. Conturile obișnuite păstrează politica existentă. Termenul este verificat server-side, pentru cookie și Bearer, inclusiv pe sesiunile vechi folosind `created_at` și `last_seen_at`. Tokenurile administrative noi sunt limitate și în JWT. Nu există migrare de schemă sau chei noi.
+Sesiunile ADMIN au acum maximum 8 ore și expiră după 15 minute fără activitate. Implementarea este publicată ca `3d05e2d` și verificată pe VPS. Conturile obișnuite păstrează politica existentă. Termenul este verificat server-side, pentru cookie și Bearer, inclusiv pe sesiunile vechi folosind `created_at` și `last_seen_at`. Tokenurile administrative noi sunt limitate și în JWT. Nu există migrare de schemă sau chei noi.
 
 Registrul de sesiuni este verificat sub blocarea rândului. Ora reală este citită după obținerea blocării: o cerere care a așteptat până după expirare nu poate reînvia sesiunea. Bootstrapul, CSRF și pollingul notificărilor nu actualizează activitatea. Browserul trimite un puls cu CSRF numai după interacțiuni de utilizator, cel mult o dată pe minut per tab administrativ. Operațiile și citirile interactive actualizează registrul la cel mult un minut pentru ADMIN, respectiv cinci minute pentru ceilalți; termenul administrativ folosește ultima activitate înregistrată.
 
@@ -13,6 +13,10 @@ Schimbarea parolei și logout-all păstrează limita absolută a sesiunii admini
 `X-Session-Expires-At` comunică termenul efectiv. Bootstrapul și metadatele cookie folosesc minimum dintre expirarea JWT, limita absolută și limita de inactivitate. Cookie-ul nou păstrează expirarea absolută, astfel încât activitatea validă nu cere reemiterea JWT-ului. Clientul verifică termenul pe server la expirarea locală, fără să-l prelungească: activitatea din alt tab păstrează pagina și datele curente, iar absența unei sesiuni valide sau eșecul verificării elimină starea privată. La expirare, DOM-ul privat este golit înainte de încărcarea rutei noi, inclusiv secțiunile personale din paginile publice.
 
 Au trecut 283 de teste backend pe Java 25, incluzând 10 teste noi: limite pe sesiuni vechi/noi, polling, activitate reală, rotații repetate, schimbarea parolei, metadate/cookie și cererea blocată până după expirare. Cele 16 teste frontend includ expirare, continuarea unei sesiuni active în alt tab, rețea indisponibilă și actualizarea termenului. Cele 2 teste de tooling, lint și verificarea celor 52 de module au trecut. Chromium complet prin nginx include profilul expirat și eliminarea istoricului personal Wordle, plus fluxurile comerciale/MFA/admin existente. OSV verifică aceleași 115 artefacte fără constatări și fără excepții; npm și Gitleaks au trecut.
+
+Publicarea a înlocuit `b3f6281` în același release. Backupul consistent, în același `/var/backups/gtshop`, a fost restaurat fără rețea și comparat integral. Cele 37 de tabele ale aplicației și istoricul Flyway au rămas identice în copia restaurată și după pornirea aplicației, înainte de redeschidere: 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Schema rămâne V15; configurația privată și cheile JWT/MFA sunt neschimbate.
+
+Trei răspunsuri 200 consecutive au confirmat redeschiderea. Chromium public a trecut 40 de combinații de pagină/lățime cu randare completă, capturi light/dark/mobile și imagini decodate. Cele 11 sonde GET pentru API-uri publice și acces anonim, cookie-ul CSRF, hashurile modulelor și răspunsurile 401/426 au trecut. Nicio scriere de test nu a fost trimisă producției. Originea directă rămâne închisă. Backupul curent permite revenirea la `b3f6281`; remote-ul nu a fost actualizat și CI nu a fost declanșat.
 
 Riscul urmărit este folosirea îndelungată a unei sesiuni administrative furate sau lăsate deschise și păstrarea datelor pe ecran după expirare. Un atacator care poate folosi credentialul poate genera activitate; limita absolută rămâne obligatorie și nu poate fi resetată prin rotație. Un script compromis în aceeași origine poate încă executa acțiuni până la expirare. Backendul păstrează aceeași arie de impact la compromitere completă; ALE, MTTD, alertarea și furnizorii rămân cele documentate anterior. Runbookul de revocare și revenire se aplică fără restaurarea automată a unui dump după redeschidere.
 
@@ -81,7 +85,7 @@ Prima încercare de mentenanță s-a oprit înainte de backup/migrare: Cloudflar
 | SEC-36 | P2 | Mesajele SQL și lanțurile de excepții puteau trimite datele unui rând respins în logurile HTTP sau ale taskurilor periodice | `SafeLog` păstrează codul de corelare, tipul și locul erorii, fără mesaj/cauze. Handlerul de integritate nu mai scrie mesajul driverului, iar loggerul SQL brut Hibernate este oprit. `ErrorLoggingTest` verifică logurile și răspunsurile cu valori sintetice sensibile |
 | SEC-37 | P2 | Toolingul ESLint folosea un minimatch afectat de avertizări moderate | ESLint 10.16.0 și lockfile actualizat; auditul npm nu mai raportează vulnerabilități, inclusiv în dependențele de dezvoltare |
 | SEC-38 | P1 | Platforma Spring 3.5 nu mai avea suport OSS, iar trei avertizări necesitau excepții condiționate | Boot 4.1.3 și biblioteci compatibile publicate ca `b3f6281`; 115 artefacte runtime scanate fără constatări și fără excepții. Upgrade/revenire, contracte API și domeniu public verificate |
-| SEC-39 | P1 | Sesiunile administrative aveau durata generală de șapte zile, fără expirare inactivă | Limită server de 8 ore/15 minute, polling exclus din activitate, JWT-uri noi plafonate și rotații fără resetarea limitei. Verificat local prin 10 teste suplimentare |
+| SEC-39 | P1 | Sesiunile administrative aveau durata generală de șapte zile, fără expirare inactivă | Limită server de 8 ore/15 minute, polling exclus din activitate, JWT-uri noi plafonate și rotații fără resetarea limitei. Publicat ca `3d05e2d`, verificat prin 10 teste suplimentare |
 | SEC-40 | P2 | La expirare, paginile publice puteau păstra secțiuni private; redirecționarea păstra DOM-ul până la încărcarea modulului nou | Cronometru cu verificare server, eliminarea imediată a DOM-ului privat și rerandarea rutelor publice. Regresii în Chromium pentru profil și istoricul Wordle |
 
 ### Dependențe și secrete
@@ -115,7 +119,7 @@ Runbookul rămâne în `deploy/README.md`: conservarea dovezilor cu acces restr�
 ### Condiții rămase pentru publicare
 
 - Confirmarea emailului și eligibilitate verificată pentru beneficii; limitele per IP nu elimină conturile multiple.
-- Publicarea limitelor administrative verificate la 5 decembrie: 15 minute fără activitate și maximum 8 ore; politica conturilor obișnuite rămâne neschimbată.
+- Menținerea limitelor administrative publicate la 5 decembrie: 15 minute fără activitate și maximum 8 ore; politica conturilor obișnuite rămâne neschimbată.
 - Menținerea actualizărilor platformei Spring 4.1 publicate la 5 decembrie; scanările curente nu mai necesită cele trei excepții.
 - Backup extern cu retenție și restaurare periodică, alertare operațională și exercițiu de incident.
 - Calibrarea limitelor de execuție SQL/blocare și teste de capacitate în afara producției; auditul nu a măsurat rezistența la DoS distribuit.

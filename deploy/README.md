@@ -1,6 +1,6 @@
 # Publicarea și operarea RewardHub
 
-Versiunea activă este `b3f6281` (Spring Boot 4.1.3), cu schema V15 și revenire la `9986ddc`. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
+Versiunea activă este `3d05e2d` (Spring Boot 4.1.3 și limite administrative), cu schema V15 și revenire la `b3f6281`. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
 
 
 ## Publicarea din 4 decembrie 2026
@@ -35,13 +35,17 @@ Chromium public a trecut 40 de combinații de pagină/lățime, cu randare JS co
 
 ## Limitele sesiunilor administrative
 
-Implementarea verificată local limitează ADMIN la 8 ore și 15 minute fără activitate, pentru cookie și Bearer. Nu adaugă migrări: folosește `created_at`, `last_seen_at` și `expires_at`; schema rămâne V15. Sesiunile vechi sunt supuse acelorași verificări la următoarea cerere. Pot necesita reconectare imediat dacă au depășit limita. Pentru conturile obișnuite durata nu este modificată.
+Versiunea `3d05e2d`, publicată la 5 decembrie, limitează ADMIN la 8 ore și 15 minute fără activitate, pentru cookie și Bearer. Nu adaugă migrări: folosește `created_at`, `last_seen_at` și `expires_at`; schema rămâne V15. Sesiunile vechi sunt supuse acelorași verificări la următoarea cerere. Pot necesita reconectare imediat dacă au depășit limita. Pentru conturile obișnuite durata nu este modificată.
 
 Bootstrapul, CSRF și pollingul notificărilor nu prelungesc inactivitatea. Activitatea se înregistrează cel mult o dată pe minut pentru ADMIN. Browserul transmite pulsuri `POST /api/auth/activity` numai după interacțiuni, cu CSRF, identificatorul așteptat și limitare de rată. Backendul revalidează după blocarea registrului; un puls întârziat nu poate reactiva o sesiune expirată. Logout-all și schimbarea parolei nu resetează plafonul de opt ore al autentificării administrative.
 
 `X-Session-Expires-At` este termenul efectiv și este expus și clienților Bearer din originile CORS deja permise. Răspunsul Bearer de login păstrează expirarea absolută în JSON; clienții trebuie să respecte și inactivitatea și răspunsul 401. Metadatele browserului/bootstrapului folosesc termenul efectiv; cookie-ul HttpOnly păstrează expirarea absolută. Clientul elimină starea și DOM-ul privat la expirare, iar activitatea din alt tab este verificată fără resetarea paginii. Reîncarcă taburile vechi pentru noua logică a interfeței.
 
 Verificările locale au trecut 283 de teste backend pe Java 25, 16 frontend, 2 de tooling, lint și fluxurile complete Chromium. Testele simulează expirarea exclusiv pe conturi sintetice și verifică profilul, secțiunile private Wordle, cookie-urile și rotațiile. Producția se verifică prin citiri anonime, comparații și restaurarea izolată a backupului; nu prin modificarea sesiunilor reale ca fixture-uri. Remote-ul nu este actualizat și nu se declanșează CI.
+
+Publicarea limitelor a păstrat toate cele 37 de tabele și istoricul Flyway, verificate în restaurarea fără rețea și după pornire, înainte de redeschidere. Au rămas 3 conturi, 16 comenzi, 16 achiziții și 12 premii. Configurația privată este identică arhivei de revenire. Nu există migrări sau modificări de secrete. Setul curent de revenire din același director păstrează `b3f6281`.
+
+Verificarea publică a trecut 40 de combinații randate complet, 11 sonde GET, cookie-urile și hashurile modulelor. Testele de expirare, activitate și rotație au folosit numai baze și conturi sintetice. Un tab administrativ vechi trebuie reîncărcat pentru noul cronometru; serverul refuză imediat sesiunile care au depășit limita. Nu se restaurează automat un dump după reluarea scrierilor.
 
 ## Verificare izolată
 
