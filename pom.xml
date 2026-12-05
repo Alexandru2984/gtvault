@@ -23,7 +23,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jjwt.version>0.12.7</jjwt.version>
     <springdoc.version>3.2.1</springdoc.version>
-    <jacoco.version>0.8.14</jacoco.version>
+    <jacoco.version>0.8.16</jacoco.version>
     <!-- Remediul deja verificat este mai nou decât versiunea gestionată de BOM. -->
     <commons-lang3.version>3.21.0</commons-lang3.version>
   </properties>
