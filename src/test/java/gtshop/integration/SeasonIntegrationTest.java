@@ -55,6 +55,8 @@ class SeasonIntegrationTest extends AbstractIntegrationTest {
         TestUser banned = register();
         TestUser admin = register();
         TestUser lucky = register();
+        TestUser unverified = register();
+        jdbc.update("UPDATE users SET email_verified_at = NULL WHERE id = ?", unverified.id());
         // Martie 2031 in Europe/Bucharest: 2031-02-28T22:00Z .. 2031-03-31T21:00Z (ora de vara din 30 martie).
         earn(gold, "QUIZ_REWARD", 900, "2031-03-10T10:00:00Z");
         earn(gold, "DAILY_STREAK", 100, "2031-02-28T22:30:00Z"); // 1 martie 00:30 ora locala: intra
@@ -66,6 +68,7 @@ class SeasonIntegrationTest extends AbstractIntegrationTest {
         earn(lowXp, "QUIZ_REWARD", SeasonService.MIN_XP - 1, "2031-03-15T10:00:00Z");
         earn(banned, "QUIZ_REWARD", 9_000, "2031-03-15T10:00:00Z");
         earn(admin, "QUIZ_REWARD", 9_000, "2031-03-15T10:00:00Z");
+        earn(unverified, "QUIZ_REWARD", 12_000, "2031-03-15T10:00:00Z");
         earn(lucky, "LUCKY_WHEEL_WIN", 9_000, "2031-03-15T10:00:00Z"); // norocul nu este XP
         jdbc.update("update users set banned = true where id = ?", banned.id());
         jdbc.update("update users set role = 'ADMIN' where id = ?", admin.id());
@@ -89,6 +92,7 @@ class SeasonIntegrationTest extends AbstractIntegrationTest {
         assertThat(xp(gold)).isEqualTo(goldXpBefore);
         assertThat(txCount(gold, "SEASON_PRIZE")).isEqualTo(1);
         assertThat(txCount(lowXp, "SEASON_PRIZE")).isZero();
+        assertThat(txCount(unverified, "SEASON_PRIZE")).isZero();
         assertThat(jdbc.queryForObject("select count(*) from notifications where user_id = ? and type = 'SEASON'",
                 Integer.class, silver.id())).isEqualTo(1);
         // Participanti: toti cei activi si eligibili, nu doar cei premiati.

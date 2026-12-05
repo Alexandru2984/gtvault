@@ -87,6 +87,9 @@ class GuildChallengeIntegrationTest extends AbstractIntegrationTest {
         TestUser banned = register();
         TestUser admin = register();
         TestUser lucky = register();
+        TestUser unverified = register();
+        jdbc.update("UPDATE users SET email_verified_at = NULL WHERE id = ?", unverified.id());
+        join(unverified, "JAVA_KNIGHTS");
         for (TestUser u : List.of(a1, a2, low, banned, admin, lucky)) {
             join(u, "JAVA_KNIGHTS");
         }
@@ -108,6 +111,7 @@ class GuildChallengeIntegrationTest extends AbstractIntegrationTest {
         earn(p1, "PYTHON_WIZARDS", "QUIZ_REWARD", 100, at(week, 3, 13));
         earn(banned, "JAVA_KNIGHTS", "QUIZ_REWARD", 5_000, at(week, 2, 9));
         earn(admin, "JAVA_KNIGHTS", "QUIZ_REWARD", 5_000, at(week, 2, 9));
+        earn(unverified, "JAVA_KNIGHTS", "QUIZ_REWARD", 12_000, at(week, 2, 9));
         earn(lucky, "JAVA_KNIGHTS", "LUCKY_WHEEL_WIN", 5_000, at(week, 2, 9)); // norocul nu este XP
         earn(a1, "JAVA_KNIGHTS", "QUIZ_REWARD", 9_000, at(week, -1, 23)); // duminica dinainte: alta saptamana
         jdbc.update("UPDATE users SET banned = true WHERE id = ?", banned.id());

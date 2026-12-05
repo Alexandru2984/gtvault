@@ -148,7 +148,7 @@ public class GuildChallengeService {
         Map<String, Integer> res = new HashMap<>();
         jdbc.query("""
                 SELECT coalesce(u.guild_id, ?) AS guild, count(*) AS members FROM users u
-                WHERE NOT u.banned AND u.role <> 'ADMIN' AND EXISTS (
+                WHERE NOT u.banned AND u.role <> 'ADMIN' AND u.email_verified_at IS NOT NULL AND EXISTS (
                     SELECT 1 FROM point_transactions t WHERE t.user_id = u.id AND t.created_at >= ? AND t.created_at < ?
                       AND t.amount > 0 AND t.type IN (%s))
                 GROUP BY 1
@@ -185,7 +185,7 @@ public class GuildChallengeService {
                 SELECT t.user_id, %s AS contribution, max(t.created_at) AS last_at
                 FROM point_transactions t JOIN users u ON u.id = t.user_id
                 WHERE t.guild_id = ? AND t.created_at >= ? AND t.created_at < ? AND t.amount > 0 AND t.type IN (%s)
-                  AND NOT u.banned AND u.role <> 'ADMIN'
+                  AND NOT u.banned AND u.role <> 'ADMIN' AND u.email_verified_at IS NOT NULL
                 GROUP BY t.user_id
                 ORDER BY contribution DESC, last_at ASC, t.user_id ASC
                 """.formatted(measure, types), rs -> {
@@ -250,7 +250,7 @@ public class GuildChallengeService {
         Collections.sort(winners); // blocari in ordinea id-urilor, ca in restul aplicatiei
         for (String userId : winners) {
             UserProfile locked = wallet.lockForAdmin(userId);
-            if (locked.isBanned()) {
+            if (locked.isBanned() || locked.isAdmin() || !locked.isEmailVerified()) {
                 continue;
             }
             Claimed c = byGuild.get(bestGuild.get(userId));
@@ -290,7 +290,7 @@ public class GuildChallengeService {
         String me = viewer.orElse(null);
         // Administratorii nu participa, deci nu primesc o contributie proprie de urmarit.
         String myGuild = me == null ? null : jdbc.queryForList(
-                "SELECT coalesce(guild_id, ?) FROM users WHERE id = ? AND NOT banned AND role <> 'ADMIN'",
+                "SELECT coalesce(guild_id, ?) FROM users WHERE id = ? AND NOT banned AND role <> 'ADMIN' AND email_verified_at IS NOT NULL",
                 String.class, GuildService.DEFAULT_GUILD, me).stream().findFirst().orElse(null);
         Map<String, Object> mine = null;
         List<Map<String, Object>> guilds = new ArrayList<>();

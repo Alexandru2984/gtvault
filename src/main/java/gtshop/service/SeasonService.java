@@ -101,7 +101,7 @@ public class SeasonService {
         Integer participants = jdbc.queryForObject("""
                 SELECT count(DISTINCT t.user_id) FROM point_transactions t JOIN users u ON u.id = t.user_id
                 WHERE t.created_at >= ? AND t.created_at < ? AND t.amount > 0 AND t.type IN (%s)
-                  AND u.banned = false AND u.role <> 'ADMIN'
+                  AND u.banned = false AND u.role <> 'ADMIN' AND u.email_verified_at IS NOT NULL
                 """.formatted(types), Integer.class, args.toArray());
         jdbc.update("UPDATE leaderboard_seasons SET participants = ? WHERE id = ?", participants == null ? 0 : participants, id);
 
@@ -112,7 +112,7 @@ public class SeasonService {
                 SELECT t.user_id, sum(t.amount) AS xp, max(t.created_at) AS last_at
                 FROM point_transactions t JOIN users u ON u.id = t.user_id
                 WHERE t.created_at >= ? AND t.created_at < ? AND t.amount > 0 AND t.type IN (%s)
-                  AND u.banned = false AND u.role <> 'ADMIN'
+                  AND u.banned = false AND u.role <> 'ADMIN' AND u.email_verified_at IS NOT NULL
                 GROUP BY t.user_id HAVING sum(t.amount) >= ?
                 ORDER BY xp DESC, last_at ASC, t.user_id ASC
                 LIMIT ?
@@ -128,6 +128,8 @@ public class SeasonService {
         String label = label(month);
         for (int i = 0; i < top.size(); i++) {
             String userId = (String) top.get(i)[0];
+            UserProfile winner = locked.get(userId);
+            if (winner.isBanned() || winner.isAdmin() || !winner.isEmailVerified()) continue;
             long xp = (Long) top.get(i)[1];
             int rank = i + 1;
             int prize = PRIZES.get(i);
