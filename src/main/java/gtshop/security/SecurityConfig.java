@@ -1,6 +1,6 @@
 package gtshop.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import gtshop.config.AppProperties;
 import gtshop.web.GlobalExceptionHandler;
 import jakarta.servlet.DispatcherType;

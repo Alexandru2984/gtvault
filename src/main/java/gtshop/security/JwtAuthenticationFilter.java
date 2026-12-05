@@ -30,10 +30,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final SessionService sessions;
     private final boolean adminMfaRequired;
     private final SessionCookies cookies;
-    private final com.fasterxml.jackson.databind.ObjectMapper json;
+    private final tools.jackson.databind.ObjectMapper json;
 
     public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, UserRepository userRepository, SessionService sessions,
-                                   AppProperties props, SessionCookies cookies, com.fasterxml.jackson.databind.ObjectMapper json) {
+                                   AppProperties props, SessionCookies cookies, tools.jackson.databind.ObjectMapper json) {
         this.tokenProvider = tokenProvider;
         this.userRepository = userRepository;
         this.sessions = sessions;

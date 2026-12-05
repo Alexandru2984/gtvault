@@ -3,7 +3,7 @@ package gtshop.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import gtshop.service.GuildChallengeService;
 import gtshop.service.GuildChallengeService.Kind;
 import gtshop.support.AbstractIntegrationTest;

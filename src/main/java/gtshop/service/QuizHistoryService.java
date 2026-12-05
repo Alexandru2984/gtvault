@@ -1,8 +1,8 @@
 package gtshop.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import gtshop.game.ContentBank;
 import gtshop.web.ApiException;
 import java.sql.ResultSet;
@@ -50,7 +50,7 @@ public class QuizHistoryService {
                     """, userId, day, question.source().id(), question.source().category(),
                     question.source().question(), json.writeValueAsString(question.options()), selected,
                     question.correctIndex(), question.source().explanation(), reward, Timestamp.from(time.now()));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Întrebarea nu poate fi salvată", e);
         }
     }
@@ -117,7 +117,7 @@ public class QuizHistoryService {
                     json.readValue(rs.getString("options"), new TypeReference<List<String>>() {}),
                     rs.getInt("selected_index"), rs.getInt("correct_index"), rs.getString("explanation"),
                     rs.getInt("reward_points"), rs.getTimestamp("answered_at").toInstant());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Întrebarea salvată nu poate fi citită", e);
         }
     }

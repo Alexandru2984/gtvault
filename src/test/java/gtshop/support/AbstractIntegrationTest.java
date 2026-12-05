@@ -3,8 +3,8 @@ package gtshop.support;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import gtshop.security.LoginThrottle;
 import gtshop.security.RateLimiter;
 import java.time.Instant;
@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -27,14 +27,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
  * Baza pentru testele de integrare: aplicatia completa + PostgreSQL 18 real (aceeasi versiune ca productia),
  * schema creata exclusiv prin migrarile Flyway si validata de Hibernate (ddl-auto=validate).
  */
-@SpringBootTest
+@SpringBootTest(classes = gtshop.GtShopApplication.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(AbstractIntegrationTest.ClockConfig.class)
@@ -43,8 +43,8 @@ public abstract class AbstractIntegrationTest {
     /** Luni, 9 noiembrie 2026, 12:00 ora Romaniei. */
     public static final Instant START = Instant.parse("2026-11-09T10:00:00Z");
 
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(DockerImageName.parse("postgres:18-alpine")).withReuse(false);
+    static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine")).withReuse(false);
 
     static {
         POSTGRES.start();

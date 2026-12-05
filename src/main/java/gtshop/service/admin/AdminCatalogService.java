@@ -1,7 +1,7 @@
 package gtshop.service.admin;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import gtshop.game.Tiers;
 import gtshop.model.FlashDeal;
 import gtshop.model.PromoCode;
@@ -253,7 +253,7 @@ public class AdminCatalogService {
                 reward.getImage(), reward.getCategory(), reward.isActive(), reward.isNew(), reward.getFulfillment(), reward.getMaxPerOrder(), reward.getMinTier());
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(metadata)));
-        } catch (NoSuchAlgorithmException | JsonProcessingException e) {
+        } catch (NoSuchAlgorithmException | JacksonException e) {
             throw new IllegalStateException("Versiunea produsului nu poate fi calculată", e);
         }
     }
@@ -375,7 +375,7 @@ public class AdminCatalogService {
                 p.getMaxDiscount(), p.getMinOrderPoints(), p.getMaxUses(), p.getExpiresAt(), p.isActive());
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(metadata)));
-        } catch (NoSuchAlgorithmException | JsonProcessingException e) {
+        } catch (NoSuchAlgorithmException | JacksonException e) {
             throw new IllegalStateException("Versiunea codului promo nu poate fi calculată", e);
         }
     }

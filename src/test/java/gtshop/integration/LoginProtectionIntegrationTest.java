@@ -51,9 +51,9 @@ class LoginProtectionIntegrationTest extends AbstractIntegrationTest {
                 login(unknown, "gresita-gresita", "198.51.100." + (30 + source)).andExpect(status().isUnauthorized());
             }
         }
-        var known = (com.fasterxml.jackson.databind.node.ObjectNode) readJson(login(user.email(), "Parola-Sigura-123", "203.0.113.50")
+        var known = (tools.jackson.databind.node.ObjectNode) readJson(login(user.email(), "Parola-Sigura-123", "203.0.113.50")
                 .andExpect(status().isTooManyRequests()).andReturn());
-        var missing = (com.fasterxml.jackson.databind.node.ObjectNode) readJson(login(unknown, "Parola-Sigura-123", "203.0.113.50")
+        var missing = (tools.jackson.databind.node.ObjectNode) readJson(login(unknown, "Parola-Sigura-123", "203.0.113.50")
                 .andExpect(status().isTooManyRequests()).andReturn());
         known.remove("timestamp");
         missing.remove("timestamp");

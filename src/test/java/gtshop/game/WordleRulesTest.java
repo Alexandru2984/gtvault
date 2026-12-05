@@ -5,7 +5,7 @@ import static gtshop.game.Wordle.Mark.MISS;
 import static gtshop.game.Wordle.Mark.NEAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;

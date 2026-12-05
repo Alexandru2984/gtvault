@@ -1,7 +1,7 @@
 package gtshop.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import gtshop.model.CartItem;
 import gtshop.model.PurchaseRecord;
 import gtshop.model.Reward;
@@ -143,7 +143,7 @@ public class RepeatOrderService {
     private String fingerprint(Fingerprint value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(value)));
-        } catch (JsonProcessingException | NoSuchAlgorithmException e) {
+        } catch (JacksonException | NoSuchAlgorithmException e) {
             throw new IllegalStateException("Previzualizarea nu poate fi calculată", e);
         }
     }

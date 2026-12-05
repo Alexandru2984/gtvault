@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import gtshop.service.ProductQuestionService;
 import gtshop.support.AbstractIntegrationTest;
 import java.sql.Timestamp;
@@ -227,7 +227,7 @@ class ProductQuestionIntegrationTest extends AbstractIntegrationTest {
         assertThat(stats.at("/community/reportedQa").asInt()).isGreaterThanOrEqualTo(2);
         assertThat(stats.at("/community/unansweredQuestions").asInt()).isGreaterThanOrEqualTo(1);
         JsonNode open = readJson(mvc.perform(getAs("/api/admin/qa/unanswered", admin)).andExpect(status().isOk()).andReturn());
-        assertThat(open.findValuesAsText("id")).contains(unanswered).doesNotContain(q);
+        assertThat(open.findValues("id").stream().map(JsonNode::asText).toList()).contains(unanswered).doesNotContain(q);
 
         mvc.perform(postJson("/api/admin/answers/" + spam + "/moderate", admin, Map.of("hidden", true, "reason", "Spam")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.hidden").value(true));
@@ -236,7 +236,7 @@ class ProductQuestionIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(postJson("/api/answers/" + spam + "/helpful", reporter, null)).andExpect(status().isNotFound());
         // Ascunderea singurului raspuns readuce intrebarea in lista celor fara raspuns.
         open = readJson(mvc.perform(getAs("/api/admin/qa/unanswered", admin)).andReturn());
-        assertThat(open.findValuesAsText("id")).contains(q);
+        assertThat(open.findValues("id").stream().map(JsonNode::asText).toList()).contains(q);
 
         // Intrebarea raportata este verificata si aprobata: rapoartele se inchid.
         mvc.perform(postJson("/api/admin/questions/" + q + "/moderate", admin, Map.of("hidden", false)))
