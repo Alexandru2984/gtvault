@@ -22,6 +22,7 @@ public interface UserRepository extends JpaRepository<UserProfile, String> {
     boolean existsByReferralCode(String referralCode);
 
     int countByReferredBy(String referredBy);
+    int countByReferredByAndEmailVerifiedAtIsNotNull(String referredBy);
 
     List<UserProfile> findTop10ByOrderByActivityPointsDesc();
 

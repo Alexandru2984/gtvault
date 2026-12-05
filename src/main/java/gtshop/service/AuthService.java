@@ -1,9 +1,7 @@
 package gtshop.service;
 
-import gtshop.game.Badge;
 import gtshop.dto.AuthResponse;
 import gtshop.dto.UserSummary;
-import gtshop.model.TxType;
 import gtshop.model.UserProfile;
 import gtshop.repository.UserRepository;
 import gtshop.util.AvatarCatalog;
@@ -32,26 +30,26 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final SessionService sessions;
     private final WalletService wallet;
-    private final NotificationService notifications;
-    private final BadgeService badges;
     private final LoginThrottle throttle;
     private final MfaService mfa;
     private final MfaChallenges challenges;
+    private final IdentityMailStore identityMail;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     /** Hash folosit cand email-ul nu exista, ca timpul de raspuns sa nu dezvaluie conturile. */
     private final String dummyHash;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, SessionService sessions,
-                       WalletService wallet, NotificationService notifications,
-                       BadgeService badges, LoginThrottle throttle, MfaService mfa, MfaChallenges challenges) {
+                       WalletService wallet, LoginThrottle throttle, MfaService mfa, MfaChallenges challenges,
+                       IdentityMailStore identityMail, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.sessions = sessions;
         this.wallet = wallet;
-        this.notifications = notifications;
-        this.badges = badges;
         this.throttle = throttle;
         this.mfa = mfa;
         this.challenges = challenges;
+        this.identityMail = identityMail;
+        this.jdbc = jdbc;
         this.dummyHash = passwordEncoder.encode("dummy-password-for-timing-" + Ids.code(8));
     }
 
@@ -97,31 +95,12 @@ public class AuthService {
         }
 
         UserProfile locked = wallet.lock(user.getId());
-        wallet.credit(locked, WELCOME_BONUS, TxType.WELCOME_BONUS, "Bonus de bun venit RewardHub");
         if (referrer != null) {
-            wallet.credit(locked, REFERRAL_NEW_USER_BONUS, TxType.REFERRAL_BONUS,
-                    "Bonus recomandare (cod " + referrer.getReferralCode() + ")");
-            rewardReferrer(referrer.getId(), name);
+            jdbc.update("INSERT INTO signup_referral_rewards(invitee_id,referrer_id) VALUES (?,?)",user.getId(),referrer.getId());
         }
-
+        identityMail.request(email,"VERIFY");
         var issued = sessions.issue(locked, userAgent);
-        return AuthResponse.ok("Cont creat cu succes!", issued.token(), issued.expiresAt(), UserSummary.of(locked));
-    }
-
-    private void rewardReferrer(String referrerId, String newUserName) {
-        UserProfile referrer = wallet.lock(referrerId);
-        int alreadyInvited = userRepository.countByReferredBy(referrer.getReferralCode());
-        // countByReferredBy include deja noul cont (salvat cu flush)
-        if (alreadyInvited <= MAX_REWARDED_REFERRALS) {
-            wallet.credit(referrer, REFERRAL_REFERRER_BONUS, TxType.REFERRAL_BONUS,
-                    "Bonus recomandare prieten: " + newUserName);
-            notifications.notify(referrer.getId(), "REFERRAL", "Prietenul tău s-a alăturat! 🤝",
-                    newUserName + " s-a înscris cu codul tău. Ai primit +" + REFERRAL_REFERRER_BONUS + " AP.", "🤝", "#/profil");
-            badges.evaluate(referrer, Badge.RECRUITER, Badge.INFLUENCER);
-        } else {
-            notifications.notify(referrer.getId(), "REFERRAL", "Un nou membru prin codul tău",
-                    newUserName + " s-a înscris cu codul tău (limita de recompense pentru recomandări a fost atinsă).", "🤝", "#/profil");
-        }
+        return AuthResponse.ok("Cont creat. Confirmă emailul pentru a primi bonusul de bun venit.", issued.token(), issued.expiresAt(), UserSummary.of(locked));
     }
 
     private String uniqueReferralCode() {

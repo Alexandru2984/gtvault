@@ -79,6 +79,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             || path.equals("/api/notifications/unread-count");
                     boolean expected = !browser || claims.sessionId().equals(request.getHeader(SessionCookies.SESSION_HEADER));
                     sessions.accepts(claims, user.isAdmin(), !background && expected).ifPresent(session -> {
+                        request.setAttribute("rewardhub.emailVerified", user.isEmailVerified());
                         request.setAttribute(SessionService.EXPIRY_HEADER, session.expiresAt());
                         AuthUser principal = new AuthUser(user.getId(), user.getRole(), claims.sessionId(), session.mfaVerified());
                         // Rolul ADMIN se acorda numai sesiunilor confirmate cu al doilea factor.

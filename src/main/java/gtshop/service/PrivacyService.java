@@ -58,6 +58,9 @@ public class PrivacyService {
         TABLES.put("promo_redemptions", "SELECT promo_id, order_id, discount, created_at FROM promo_redemptions WHERE user_id = ?");
         TABLES.put("wordle_games", "SELECT game_date, guesses, status, reward, updated_at, puzzle_date FROM wordle_games WHERE user_id = ? ORDER BY game_date");
         TABLES.put("notifications", "SELECT type, title, body, is_read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at");
+        TABLES.put("email_verification", "SELECT email_verified_at,signup_bonus_granted FROM users WHERE id = ?");
+        // Tokenurile, hashurile, limitarile si payloadurile criptate nu sunt credentiale de exportat.
+        TABLES.put("referral_rewards", "SELECT state,created_at,paid_at FROM signup_referral_rewards WHERE invitee_id = ?");
     }
 
     private final UserRepository users;
@@ -65,17 +68,19 @@ public class PrivacyService {
     private final WalletService wallet;
     private final PasswordEncoder passwordEncoder;
     private final TimeService time;
+    private final IdentityMailStore identityMail;
 
     @PersistenceContext
     private EntityManager entityManager;
 
     public PrivacyService(UserRepository users, JdbcTemplate jdbc, WalletService wallet, PasswordEncoder passwordEncoder,
-                          TimeService time) {
+                          TimeService time, IdentityMailStore identityMail) {
         this.users = users;
         this.jdbc = jdbc;
         this.wallet = wallet;
         this.passwordEncoder = passwordEncoder;
         this.time = time;
+        this.identityMail = identityMail;
     }
 
     @Transactional(readOnly = true)
@@ -131,6 +136,8 @@ public class PrivacyService {
         jdbc.update("""
                 UPDATE product_answers a SET helpful_count = greatest(a.helpful_count - 1, 0)
                 FROM product_answer_votes v WHERE v.answer_id = a.id AND v.user_id = ?""", userId);
+        boolean hadReferral=jdbc.queryForObject("SELECT count(*) FROM signup_referral_rewards WHERE invitee_id=? AND state IN ('PAID','CAPPED')",Integer.class,userId)>0;
+        identityMail.eraseRecipient(u.getEmail(),u.isSignupBonusGranted(),hadReferral);
         int deleted = jdbc.update("DELETE FROM users WHERE id = ?", userId);
         log.info("Cont sters la cererea utilizatorului (randuri: {})", deleted);
         return Map.of("success", true, "message", "Contul și toate datele tale au fost șterse definitiv. Ne pare rău că pleci!");

@@ -66,6 +66,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/mfa/verify",
+                        "/api/auth/email/request", "/api/auth/email/verify", "/api/auth/password/forgot", "/api/auth/password/reset",
                         "/api/vouchers/verify").permitAll()
                 .requestMatchers(HttpMethod.GET,
                         "/api/rewards", "/api/rewards/**",

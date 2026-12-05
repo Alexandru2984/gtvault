@@ -55,6 +55,15 @@ public class UserProfile {
     @Column(length = 160)
     private String bio;
 
+    @JsonIgnore private Instant emailVerifiedAt;
+    @JsonIgnore private boolean signupBonusGranted;
+
+    public Instant getEmailVerifiedAt() { return emailVerifiedAt; }
+    public void setEmailVerifiedAt(Instant value) { emailVerifiedAt = value; }
+    @JsonIgnore public boolean isEmailVerified() { return emailVerifiedAt != null; }
+    public boolean isSignupBonusGranted() { return signupBonusGranted; }
+    public void setSignupBonusGranted(boolean value) { signupBonusGranted = value; }
+
     @JsonIgnore
     private String email;
     @JsonIgnore

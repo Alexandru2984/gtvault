@@ -33,13 +33,15 @@ public class AccountService {
     private final PointTransactionRepository txRepository;
     private final AppProperties props;
     private final TimeService time;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public AccountService(UserRepository userRepository, PointTransactionRepository txRepository, AppProperties props,
-                          TimeService time) {
+                          TimeService time, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.userRepository = userRepository;
         this.txRepository = txRepository;
         this.props = props;
         this.time = time;
+        this.jdbc = jdbc;
     }
 
     public record LedgerItem(String id, String type, String label, String icon, int amount, int balanceAfter,
@@ -99,7 +101,7 @@ public class AccountService {
         UserProfile u = userRepository.findById(userId).orElseThrow(() -> ApiException.unauthorized("Contul nu mai există."));
         String code = u.getReferralCode();
         int invited = code == null ? 0 : userRepository.countByReferredBy(code);
-        int rewarded = Math.min(invited, AuthService.MAX_REWARDED_REFERRALS);
+        int rewarded = jdbc.queryForObject("SELECT count(*) FROM signup_referral_rewards WHERE referrer_id=? AND state='PAID'",Integer.class,userId);
         List<Map<String, Object>> friends = code == null ? List.of()
                 : userRepository.findTop20ByReferredByOrderByCreatedAtDesc(code).stream()
                         .map(f -> Map.<String, Object>of("name", firstName(f.getName()), "avatar", AvatarCatalog.safe(f.getAvatar()),

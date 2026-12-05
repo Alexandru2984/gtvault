@@ -65,6 +65,7 @@ public class WalletService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public PointTransaction credit(UserProfile lockedUser, int amount, TxType type, String description) {
+        if (type != TxType.ORDER_REFUND && type != TxType.ADMIN_ADJUSTMENT) requireVerified(lockedUser);
         if (amount <= 0) {
             throw new IllegalArgumentException("Creditul trebuie sa fie pozitiv");
         }
@@ -82,6 +83,7 @@ public class WalletService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public PointTransaction debit(UserProfile lockedUser, int amount, TxType type, String description) {
+        requireVerified(lockedUser);
         if (amount <= 0) {
             throw new IllegalArgumentException("Debitul trebuie sa fie pozitiv");
         }
@@ -104,5 +106,10 @@ public class WalletService {
                 user.getActivityPoints(), time.now(), desc);
         tx.setGuildId(user.getGuildId() == null ? GuildService.DEFAULT_GUILD : user.getGuildId());
         return transactionRepository.save(tx);
+    }
+
+    public static void requireVerified(UserProfile user) {
+        if (!user.isEmailVerified()) throw new ApiException(HttpStatus.FORBIDDEN, "EMAIL_UNVERIFIED",
+                "Confirmă adresa de email pentru a primi sau folosi punctele AP.");
     }
 }

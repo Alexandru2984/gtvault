@@ -24,6 +24,15 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (!(handler instanceof HandlerMethod method)) {
             return true;
         }
+        String path=request.getRequestURI().substring(request.getContextPath().length());
+        boolean safe=java.util.Set.of("GET","HEAD","OPTIONS").contains(request.getMethod());
+        boolean account=path.startsWith("/api/auth/") || java.util.Set.of("/api/user/me","/api/user/profile",
+                "/api/user/avatar","/api/user/account/delete","/api/notifications/preferences").contains(path);
+        if (!safe && !account && currentUser.optionalId().isPresent()
+                && !Boolean.TRUE.equals(request.getAttribute("rewardhub.emailVerified"))) {
+            throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN,"EMAIL_UNVERIFIED",
+                    "Confirmă adresa de email pentru a primi sau folosi punctele AP.");
+        }
         RateLimit[] limits = method.getMethod().getAnnotationsByType(RateLimit.class);
         if (limits.length == 0) {
             return true;

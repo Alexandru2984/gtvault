@@ -38,8 +38,8 @@ class AuthThrottleTest {
                 for (int i = 0; i < 30; i++) throttle.failure(user.getEmail(), "198.51.100." + i);
                 return user;
             });
-            AuthService auth = new AuthService(users, passwords, sessions, wallet, mock(NotificationService.class),
-                    mock(BadgeService.class), throttle, mfa, challenges);
+            AuthService auth = new AuthService(users, passwords, sessions, wallet, throttle, mfa, challenges,
+                    mock(IdentityMailStore.class),mock(org.springframework.jdbc.core.JdbcTemplate.class));
             String challenge = challenges.create(user.getId(), 0, user.getEmail()).orElseThrow();
 
             assertThatThrownBy(() -> {

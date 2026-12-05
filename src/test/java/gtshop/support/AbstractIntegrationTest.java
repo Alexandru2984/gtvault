@@ -70,6 +70,7 @@ public abstract class AbstractIntegrationTest {
         public ScriptedRandom scriptedRandom() {
             return new ScriptedRandom();
         }
+        @Bean public RecordingIdentityMail identityMailbox() { return new RecordingIdentityMail(); }
     }
 
     @Autowired
@@ -86,6 +87,8 @@ public abstract class AbstractIntegrationTest {
     protected ScriptedRandom random;
     @Autowired
     protected LoginThrottle loginThrottle;
+    @Autowired protected RecordingIdentityMail mailbox;
+    @Autowired protected gtshop.service.IdentityMailDelivery identityDelivery;
 
     @BeforeEach
     void resetSharedState() {
@@ -108,6 +111,28 @@ public abstract class AbstractIntegrationTest {
     }
 
     protected TestUser register(String email, String name, String referral) throws Exception {
+        TestUser user=registerUnverified(email,name,referral);
+        return verifyEmail(user);
+    }
+
+    protected TestUser verifyEmail(TestUser user) throws Exception {
+        for(int i=0;i<100 && mailbox.token(user.email(),"VERIFY")==null;i++) {
+            if(!identityDelivery.deliverOne()) break;
+        }
+        String token=mailbox.token(user.email(),"VERIFY");
+        if(token==null) throw new IllegalStateException("Synthetic verification email missing");
+        rateLimiter.reset();
+        mvc.perform(postJson("/api/auth/email/verify",null,Map.of("token",token,"password","Parola-Sigura-123")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        mailbox.clear(user.email(),"VERIFY");
+        rateLimiter.reset();
+        var auth=readJson(mvc.perform(postJson("/api/auth/login",null,Map.of("email",user.email(),"password","Parola-Sigura-123")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andReturn());
+        rateLimiter.reset();
+        return new TestUser(user.id(),user.email(),auth.path("token").asText(),user.referralCode());
+    }
+
+    protected TestUser registerUnverified(String email, String name, String referral) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("email", email);
         body.put("password", "Parola-Sigura-123");

@@ -18,19 +18,20 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void registerGivesWelcomeBonusAndNoSecretsInResponse() throws Exception {
+    void registrationDefersTheWelcomeBonusUntilEmailConfirmationAndDoesNotExposeSecrets() throws Exception {
         String email = uniqueEmail();
         String body = doRegister(Map.of("email", email, "password", "Parola-Sigura-123", "name", "Ana Popescu"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.user.activityPoints").value(1000))
+                .andExpect(jsonPath("$.user.activityPoints").value(0))
+                .andExpect(jsonPath("$.user.emailVerified").value(false))
                 .andExpect(jsonPath("$.user.role").value("USER"))
                 .andExpect(jsonPath("$.user.referralCode").value(org.hamcrest.Matchers.matchesPattern("GT-[A-Z2-9]{6}")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("password").doesNotContain("$2a$");
         Integer tx = jdbc.queryForObject("select count(*) from point_transactions t join users u on u.id = t.user_id where u.email = ?",
                 Integer.class, email);
-        assertThat(tx).isEqualTo(1);
+        assertThat(tx).isZero();
     }
 
     @Test

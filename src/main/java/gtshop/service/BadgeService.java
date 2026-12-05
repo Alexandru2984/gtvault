@@ -76,7 +76,7 @@ public class BadgeService {
 
         private int referrals() {
             if (referrals == null) {
-                referrals = user.getReferralCode() == null ? 0 : userRepository.countByReferredBy(user.getReferralCode());
+                referrals = user.getReferralCode() == null ? 0 : userRepository.countByReferredByAndEmailVerifiedAtIsNotNull(user.getReferralCode());
             }
             return referrals;
         }
