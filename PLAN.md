@@ -66,7 +66,7 @@ Comparația, exportul CSV și verificatorul public au fost adăugate în aceast�
 5. Sesiune în cookie HttpOnly, împreună cu CSRF și SameSite=Strict — publicată și verificată la 5 decembrie 2026 (`9986ddc`). Transportul API Bearer este separat, credencialul vechi din browser este eliminat, iar schimbarea contului între taburi este verificată pe server și client. Durata/inactivitatea sesiunilor privilegiate rămân de revizuit.
 6. Verificarea eligibilității pentru premii costisitoare și recomandări, după activitate reală.
 7. Invitații cu limite configurabile și istoric de acordare a bonusurilor.
-8. Migrarea la o generație Spring Boot cu suport OSS activ.
+8. Migrarea la Spring Boot 4.1.3 cu suport OSS activ — implementată și verificată local la 5 decembrie 2026 (`f20512a`), împreună cu Jackson 3, Security 7, Tomcat 11 și Flyway 12. Cele trei excepții Spring au fost eliminate. Repetiția pe schema live cu date sintetice a verificat upgrade-ul și revenirea, inclusiv JWT/MFA; publicarea este pregătită.
 
 Serviciul de email și regulile pentru acordarea premiilor vor fi alese înainte de activarea funcțiilor care depind de ele. Confirmarea prin email trebuie legată de accesul la beneficii, altfel conturile multiple pot exploata în continuare bonusul inițial.
 

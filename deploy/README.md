@@ -19,6 +19,16 @@ Verificările locale includ 271 de teste backend pe Java 25, cele 8 teste ale tr
 
 Reload-ul de redeschidere a lăsat prima sondă pe un worker care încă răspundea 503. Configurația normală era deja instalată; trei răspunsuri 200 consecutive și verificările de browser au confirmat redeschiderea. La actualizările viitoare confirmă și redeschiderea prin sonde repetate de citire, cu timp limitat. Nu reveni la un dump vechi după reluarea traficului pentru un răspuns tranzitoriu al sondei.
 
+## Actualizarea platformei Spring
+
+Spring Boot 4.1.3 (`f20512a`) este verificat local și pregătit pentru publicare. Sunt folosite Framework 7.0.11, Security 7.1.3, Tomcat 11.0.27, Hibernate 7.4.15, Flyway 12.4, Jackson 3.1.8 și springdoc 3.2.1. `spring.jackson.use-jackson2-defaults=true` păstrează opțiunile de serializare ale API-ului. JJWT păstrează Jackson 2 din BOM; nu se adaugă modulul Boot de compatibilitate Jackson 2. Commons Lang 3.21.0 rămâne fixat explicit peste versiunea din BOM.
+
+Nu există migrări noi. Verificarea izolată a pornit aplicația precedentă pe DDL-ul live și istoric Flyway, a creat doar date sintetice, a trecut la noua platformă și a revenit. A verificat cele 37 de tabele, JWT-ul existent, comanda, secretul MFA criptat/autentificarea TOTP și acceptarea noului JWT după revenire. În producție se compară și istoricul Flyway, pe lângă tabelele aplicației. Nu se rulează `repair`, `clean` sau modificări automate Hibernate.
+
+Păstrează configurația privată și cheile JWT/MFA. Confirmă mentenanța prin trei răspunsuri 503 consecutive, verifică dumpul prin restaurare fără rețea, apoi înlocuiește artefactele. După health și comparația integrală, redeschide API-ul și așteaptă trei răspunsuri 200 consecutive. Un worker nginx vechi poate răspunde tranzitoriu cu 503 după reload. Verificările publice rămân exclusiv citiri anonime, inclusiv randarea completă a rutei JS înainte de capturi.
+
+Au trecut local 271+2 teste pe Java 25, 273 pe Java 21, 12 frontend, 2 de tooling, lint și fluxurile complete Chromium. Inventarul OSV are 115 artefacte, fără rezultate raportate și fără excepții; auditul npm și Gitleaks au trecut. Nu s-au actualizat ramuri remote și CI nu a fost declanșat.
+
 ## Verificare izolată
 
 Sunt necesare Java 21 sau 25, Maven, Docker, Node 24, nginx, Python 3, curl și OpenSSL.
