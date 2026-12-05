@@ -8,6 +8,7 @@ test -f target/gt-shop-3.0.0.jar || { printf 'Rulează mvn verify înainte de ve
 preview_dir=$(mktemp -d /tmp/rewardhub-browser.XXXXXX)
 preview_container=
 preview_backend_pid=
+preview_mail_pid=
 
 cleanup() {
     if test -f "$preview_dir/nginx.pid"; then
@@ -16,6 +17,10 @@ cleanup() {
     if test -n "$preview_backend_pid"; then
         kill "$preview_backend_pid" 2>/dev/null || true
         wait "$preview_backend_pid" 2>/dev/null || true
+    fi
+    if test -n "$preview_mail_pid"; then
+        kill "$preview_mail_pid" 2>/dev/null || true
+        wait "$preview_mail_pid" 2>/dev/null || true
     fi
     if test -n "$preview_container"; then docker rm -f "$preview_container" >/dev/null 2>&1 || true; fi
     mkdir -p test-results/browser
@@ -41,11 +46,20 @@ docker exec "$preview_container" psql -U postgres -v ON_ERROR_STOP=1 \
 preview_database=$(docker port "$preview_container" 5432/tcp)
 preview_api_port=$(free_port)
 preview_site_port=$(free_port)
+preview_mail_port=$(free_port)
+REWARDHUB_MAIL_SINK_PORT="$preview_mail_port" node frontend/scripts/identity-mail-sink.mjs > "$preview_dir/mail.log" 2>&1 &
+preview_mail_pid=$!
+for _ in {1..20}; do
+    if curl -fsS "http://127.0.0.1:$preview_mail_port/health" >/dev/null 2>&1; then break; fi
+    sleep 1
+done
 cp target/gt-shop-3.0.0.jar "$preview_dir/backend.jar"
 
 SERVER_PORT="$preview_api_port" SESSION_COOKIE_SECURE=false \
 DATABASE_URL="jdbc:postgresql://$preview_database/rewardhub_test" \
 DATABASE_USER=rewardhub_test DATABASE_PASSWORD=isolated-browser-app \
+MAIL_ENABLED=true MAIL_DELIVERY_ENABLED=true RESEND_API_KEY_FILE= RESEND_API_KEY=isolated-browser-mail \
+RESEND_API_URL="http://127.0.0.1:$preview_mail_port/emails" MFA_SECRET= \
 JWT_SECRET="$(openssl rand -hex 32)" \
 java -jar "$preview_dir/backend.jar" > "$preview_dir/backend.log" 2>&1 &
 preview_backend_pid=$!
@@ -85,10 +99,27 @@ EOF
 nginx -t -p "$preview_dir" -c "$preview_dir/nginx.conf"
 nginx -p "$preview_dir" -c "$preview_dir/nginx.conf"
 preview_url="http://127.0.0.1:$preview_site_port"
+printf 'Isolated preview: %s\n' "$preview_url"
 
 curl -fsS "$preview_url/RewardHub/api/auth/register" -H 'Content-Type: application/json' \
     --data '{"email":"admin@rewardhub.test","name":"Admin Test","password":"Parola-Release-123"}' >/dev/null
 docker exec "$preview_container" psql -U postgres -d rewardhub_test -v ON_ERROR_STOP=1 \
     -c "UPDATE users SET role = 'ADMIN' WHERE email = 'admin@rewardhub.test'" >/dev/null
 
-REWARDHUB_TEST_URL="$preview_url" npm run test:browser
+python3 - "$preview_mail_port" "$preview_site_port" <<'PY'
+import json,sys,time,urllib.request,urllib.parse
+mail='http://127.0.0.1:'+sys.argv[1]+'/messages?email=admin%40rewardhub.test'
+for _ in range(30):
+    messages=json.load(urllib.request.urlopen(mail))
+    if messages: break
+    time.sleep(1)
+assert messages, 'Synthetic administrator email missing'
+link=next(word for word in messages[-1]['text'].split() if '#token=' in word)
+token=urllib.parse.urlparse(link).fragment.removeprefix('token=')
+request=urllib.request.Request('http://127.0.0.1:'+sys.argv[2]+'/RewardHub/api/auth/email/verify',
+    data=json.dumps({'token':token,'password':'Parola-Release-123'}).encode(),
+    headers={'Content-Type':'application/json','X-Session-Transport':'bearer'})
+with urllib.request.urlopen(request) as response: assert response.status==200
+PY
+
+REWARDHUB_TEST_URL="$preview_url" REWARDHUB_MAIL_SINK_URL="http://127.0.0.1:$preview_mail_port" npm run test:browser

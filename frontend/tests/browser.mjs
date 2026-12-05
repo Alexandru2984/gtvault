@@ -16,6 +16,30 @@ await mkdir('test-results/browser', { recursive: true });
 // Toate contextele folosesc același IP. Păstrăm rata traficului automat sub limita nginx
 // de 20 cereri API/s, inclusiv pe runner-ele care execută mult mai repede decât un utilizator.
 let nextApiRequest = 0;
+let nextAuthRequest = 0;
+async function paceAuth(url) {
+  if (!/\/auth\/(login|register|mfa\/verify|email\/verify|email\/request|password\/forgot|password\/reset)(?:\?|$)/.test(url)) return;
+  const delay = Math.max(0, nextAuthRequest - performance.now());
+  nextAuthRequest = Math.max(nextAuthRequest, performance.now()) + 6100;
+  if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+}
+const mailSink = new URL(process.env.REWARDHUB_MAIL_SINK_URL);
+assert.equal(mailSink.hostname, '127.0.0.1');
+async function identityLink(email, purpose = 'VERIFY') {
+  assert.ok(email.endsWith('@rewardhub.test'));
+  const path = purpose === 'VERIFY' ? '/confirma-email' : '/reseteaza-parola';
+  for (let attempt = 0; attempt < 75; attempt++) {
+    const messages = await (await fetch(new URL('/messages?email=' + encodeURIComponent(email), mailSink))).json();
+    const text = messages.findLast((message) => message.text.includes(path + '#token='))?.text;
+    if (text) {
+      const link = new URL(text.split(/\s/).find((word) => word.includes(path + '#token=')));
+      assert.equal(link.origin, 'https://shop.micutu.com');
+      return origin + link.pathname + link.hash;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error('Synthetic identity email not delivered.');
+}
 async function fixtureSession(page) {
   const cookie = (await page.context().cookies()).find((c) => c.name === 'rh-session');
   assert.ok(cookie?.httpOnly, 'The browser credential must be HttpOnly');
@@ -40,9 +64,13 @@ async function paceApi(context) {
   // Apelurile API de pregătire rămân Bearer și nu folosesc cookie-ul implicit al browserului.
   for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
     const original = context.request[method].bind(context.request);
-    context.request[method] = (url, options = {}) => original(url, { ...options, headers: { ...options.headers, 'X-Session-Transport': 'bearer' } });
+    context.request[method] = async (url, options = {}) => {
+      await paceAuth(url);
+      return original(url, { ...options, headers: { ...options.headers, 'X-Session-Transport': 'bearer' } });
+    };
   }
   await context.route('**/RewardHub/api/**', async (route) => {
+    await paceAuth(route.request().url());
     const now = performance.now();
     const delay = Math.max(0, nextApiRequest - now);
     nextApiRequest = Math.max(now, nextApiRequest) + 75;
@@ -90,6 +118,7 @@ async function freshTotp(secret) {
 }
 
 async function apiCall(path, { body, token } = {}) {
+  await paceAuth(path);
   const response = await fetch(origin + '/RewardHub/api' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Session-Transport': 'bearer', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -240,11 +269,55 @@ try {
   await page.getByRole('checkbox').check();
   const registered = page.waitForResponse((response) => response.url().endsWith('/auth/register'));
   await page.getByRole('button', { name: /Creează contul/ }).click();
-  const webAuth = await (await registered).json();
+  let webAuth = await (await registered).json();
   assert.equal(webAuth.token, undefined);
   assert.ok(webAuth.sessionId);
+  assert.equal(webAuth.user.activityPoints, 0);
+  assert.equal(webAuth.user.emailVerified, false);
+  await page.waitForURL(origin + '/confirma-email');
+  await page.goto(await identityLink(email));
+  await page.waitForURL((url) => !url.hash);
+  await page.getByRole('heading', { name: 'Confirmă adresa de email', exact: true }).waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  // GET-ul linkului nu confirma adresa; confirmarea cere un click si parola contului.
+  const beforeConfirmation = await context.request.get(origin + '/RewardHub/api/user/me', {
+    headers: { Authorization: `Bearer ${JSON.parse(await fixtureSession(page)).token}` },
+  });
+  assert.equal((await beforeConfirmation.json()).emailVerified, false);
+  await page.getByLabel('Parolă', { exact: true }).fill('Parola-Release-123');
+  await page.getByRole('button', { name: 'Confirmă emailul', exact: true }).click();
+  await page.getByRole('heading', { name: 'Email confirmat', exact: true }).waitFor();
+  await page.goto(origin + '/autentificare?next=/produs/rew-templatecv');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Parolă', { exact: true }).fill('Parola-Release-123');
+  await page.getByRole('button', { name: 'Intră în cont', exact: true }).click();
   await page.waitForURL(origin + '/produs/rew-templatecv');
-  await page.getByRole('button', { name: 'Mai târziu' }).click();
+  assert.equal(await page.locator('#email-notice').textContent(), '');
+
+  // Recuperare reala prin cutia sintetica: tokenul nu ramane in URL, iar cookie-ul vechi pierde accesul.
+  const beforeReset = JSON.parse(await fixtureSession(page));
+  await page.goto(origin + '/recupereaza-cont');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Trimite linkul de resetare', exact: true }).click();
+  await page.locator('[data-request-status]:not([hidden])').waitFor();
+  await page.goto(await identityLink(email, 'RESET'));
+  await page.waitForURL((url) => !url.hash);
+  await page.getByRole('heading', { name: 'Alege o parolă nouă', exact: true }).waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  await page.getByLabel('Parolă', { exact: true }).fill('Parola-Sigura-123');
+  await page.getByLabel('Repetă parola nouă', { exact: true }).fill('Parola-Sigura-123');
+  await page.getByRole('button', { name: 'Salvează parola nouă', exact: true }).click();
+  await page.getByRole('heading', { name: 'Parola a fost schimbată', exact: true }).waitFor();
+  assert.equal((await context.request.get(origin + '/RewardHub/api/user/me', { headers: { Authorization: `Bearer ${beforeReset.token}` } })).status(), 401);
+  await page.goto(origin + '/autentificare?next=/produs/rew-templatecv');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Parolă', { exact: true }).fill('Parola-Sigura-123');
+  await page.getByRole('button', { name: 'Intră în cont', exact: true }).click();
+  await page.waitForURL(origin + '/produs/rew-templatecv');
+  webAuth = await page.evaluate(async () => {
+    const api = await import('/js/api.js');
+    return api.post('/auth/password', { currentPassword: 'Parola-Sigura-123', newPassword: 'Parola-Release-123' });
+  });
   assert.equal(await page.evaluate(() => localStorage.getItem('gt.session')), null);
   assert.ok(!(await page.evaluate(() => document.cookie)).includes('rh-session='));
   const rejected = await page.evaluate(async (id) => {
@@ -980,7 +1053,10 @@ try {
     data: { email: `catalog-${Date.now()}@rewardhub.test`, name: 'Client Catalog', password: 'Parola-Release-123' },
   });
   assert.equal(catalogBuyerResponse.status(), 200);
-  const catalogBuyer = await catalogBuyerResponse.json();
+  const unverifiedBuyer = await catalogBuyerResponse.json();
+  const buyerLink = new URL(await identityLink(unverifiedBuyer.user.email));
+  await apiCall('/auth/email/verify', { body: { token: buyerLink.hash.substring('#token='.length), password: 'Parola-Release-123' } });
+  const catalogBuyer = await apiCall('/auth/login', { body: { email: unverifiedBuyer.user.email, password: 'Parola-Release-123' } });
   const buyerHeaders = { Authorization: `Bearer ${catalogBuyer.token}` };
   assert.equal((await context.request.post(origin + '/RewardHub/api/cart/items', { headers: buyerHeaders, data: { rewardId: catalogId, quantity: 1 } })).status(), 200);
   assert.equal((await context.request.post(origin + '/RewardHub/api/checkout', { headers: { ...buyerHeaders, 'Idempotency-Key': `catalog-purchase-${Date.now()}` }, data: {} })).status(), 200);

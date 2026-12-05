@@ -1,10 +1,10 @@
-import { html, mount, join, qs, on, formData, fragment } from '../dom.js';
-import { post, get } from '../api.js';
+import { html, mount, qs, on, formData, fragment } from '../dom.js';
+import { post } from '../api.js';
 import { icon } from '../icons.js';
 import { setMeta } from '../seo.js';
 import { navigate, returnPath } from '../router.js';
 import { startSession, refreshAll, pendingReferral, clearReferral } from '../store.js';
-import { busy, confetti, modal, toast, toastOk, handleError } from '../ui.js';
+import { busy, toast } from '../ui.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NAME = /^[\p{L}\p{N} ._'-]{2,40}$/u;
@@ -33,28 +33,24 @@ export default function auth({ root, query, alive }) {
   const ref = pendingReferral();
   setMeta({
     title: isRegister ? 'Creează cont' : 'Intră în cont',
-    description: 'Intră în RewardHub și transformă activitatea din comunitatea Generația Tech în premii reale. Cont nou = 1.000 AP bonus.',
+    description: 'Contul tău RewardHub. Confirmă emailul și primești 1.000 AP pentru primul cont eligibil.',
     noindex: !isRegister,
   });
   const nextQs = next !== '/' ? `?next=${encodeURIComponent(next)}` : '';
 
-  mount(root, html`<div class="auth">
-    <aside class="auth-aside" aria-label="De ce RewardHub">
-      <span class="eyebrow">Generația Tech / RewardHub</span>
-      <h2>Progresul tău<br>merită ceva bun.</h2>
-      <ul>
-        <li><span class="ico">${icon('gift')}</span><span><strong>1.000 AP bonus</strong> la înscriere${ref ? ' + 200 AP de la prietenul care te-a invitat' : ''}</span></li>
-        <li><span class="ico">${icon('flame')}</span><span><strong>Practică zilnică</strong>, quiz tehnic, Tech Wordle și misiuni săptămânale</span></li>
-        <li><span class="ico">${icon('users')}</span><span><strong>Bresle și clasamente</strong> — Java, Python, JavaScript sau DevOps</span></li>
-        <li><span class="ico">${icon('bag')}</span><span><strong>Premii reale</strong>: tricouri, cursuri, mentorat 1:1, gadgeturi</span></li>
-      </ul>
+  mount(root, html`<div class="auth identity-layout">
+    <aside class="auth-aside identity-aside" aria-label="RewardHub, Generația Tech">
+      <a class="identity-wordmark" href="/">RewardHub <span>Generația Tech</span></a>
+      <h2>Ce înveți se vede.<br>Și se adună.</h2>
+      <p>Un quiz, un cuvânt ghicit, încă o zi de practică. Punctele tale devin cursuri, mentorat și obiecte din colecția GT.</p>
+      <a class="identity-product" href="/magazin"><img src="/images/products/tricou.svg" alt="Tricou Generația Tech" width="280" height="280"><span>Explorează colecția</span></a>
     </aside>
-    <section class="card auth-card" aria-labelledby="auth-h">
+    <section class="auth-card identity-panel" aria-labelledby="auth-h">
       <div class="tabs tabs-block" role="tablist">
         <a href="/autentificare${nextQs}" role="tab" ${!isRegister ? html`aria-current="page" aria-selected="true"` : html`aria-selected="false"`}>Intră în cont</a>
         <a href="/inregistrare${nextQs}" role="tab" ${isRegister ? html`aria-current="page" aria-selected="true"` : html`aria-selected="false"`}>Cont nou</a>
       </div>
-      <h1 id="auth-h" class="sr-only">${isRegister ? 'Creează cont' : 'Intră în cont'}</h1>
+      <h1 id="auth-h">${isRegister ? 'Creează cont' : 'Intră în cont'}</h1>
       ${isRegister ? registerForm(ref) : loginForm()}
     </section>
   </div>`);
@@ -68,13 +64,10 @@ export default function auth({ root, query, alive }) {
     refreshAll();
     if (registered) {
       clearReferral();
-      confetti();
-      toastOk(res.message || 'Cont creat!', { title: `Bun venit, ${res.user.name}!`, icon: '🎉', timeout: 6000 });
-      navigate(next, { replace: true });
-      onboarding();
+      navigate('/confirma-email', { replace: true });
     } else {
-      toast(`Bine ai revenit, ${res.user.name.split(' ')[0]}! 👋`, { type: 'success' });
-      navigate(next, { replace: true });
+      toast(`Bine ai revenit, ${res.user.name.split(' ')[0]}!`, { type: 'success' });
+      navigate(res.user.emailVerified === false ? '/confirma-email' : next, { replace: true });
     }
   };
 
@@ -189,7 +182,7 @@ export default function auth({ root, query, alive }) {
   return () => offs.forEach((off) => off());
 }
 
-function passwordField(autocomplete) {
+export function passwordField(autocomplete) {
   return html`<div class="field">
     <label for="f-password">Parolă</label>
     <div class="input-wrap">
@@ -204,7 +197,6 @@ function passwordField(autocomplete) {
 function mfaForm() {
   return html`<form class="stack" data-mfa novalidate aria-labelledby="mfa-h">
     <div class="center">
-      <span class="big-emoji" aria-hidden="true">🔐</span>
       <h2 id="mfa-h" class="h3">Verificare în doi pași</h2>
       <p class="muted small">Introdu codul de 6 cifre din aplicația de autentificare. Dacă nu ai telefonul la tine, folosește unul dintre codurile de recuperare.</p>
     </div>
@@ -222,9 +214,10 @@ function loginForm() {
   return html`<form class="stack" data-auth novalidate>
     <div class="field"><label for="f-email">Email</label><input class="input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required></div>
     ${passwordField('current-password')}
+    <a class="quiet-link" href="/recupereaza-cont">Ai uitat parola?</a>
     <div class="form-error" role="alert" hidden></div>
     <button class="btn btn-primary btn-lg btn-block" type="submit">Intră în cont</button>
-    <p class="small muted center">Nu ai cont? <a href="/inregistrare">Creează unul în 20 de secunde</a> și primești 1.000 AP.</p>
+    <p class="small muted">Nu ai cont? <a href="/inregistrare">Creează un cont</a>.</p>
   </form>`;
 }
 
@@ -236,44 +229,12 @@ function registerForm(ref) {
     <div class="field">
       <label for="f-ref">Cod de invitație <span class="muted">(opțional)</span></label>
       <input class="input" id="f-ref" name="referralCode" maxlength="32" autocomplete="off" autocapitalize="characters" placeholder="GT-XXXXXX" value="${ref}">
-      ${ref ? html`<span class="hint">🎁 Ai fost invitat! Primești 200 AP în plus.</span>` : ''}
+      ${ref ? html`<span class="hint">Bonusul de 200 AP se acordă după confirmarea ambelor adrese de email.</span>` : ''}
     </div>
     <label class="check"><input type="checkbox" name="terms" required> <span>Am citit și accept <a href="/termeni" target="_blank" rel="noopener">termenii</a> și <a href="/confidentialitate" target="_blank" rel="noopener">politica de confidențialitate</a>.</span></label>
     <div class="form-error" role="alert" hidden></div>
-    <button class="btn btn-primary btn-lg btn-block" type="submit">Creează contul · +1.000 AP</button>
+    <button class="btn btn-primary btn-lg btn-block" type="submit">Creează contul</button>
+    <p class="hint">Primești 1.000 AP după confirmarea emailului. Bonusul nu se repetă dacă ai șters recent un cont cu aceeași adresă.</p>
     <p class="small muted center">Ai deja cont? <a href="/autentificare">Intră aici</a>.</p>
   </form>`;
-}
-
-/** Dupa inregistrare: alegerea breslei (optional). */
-async function onboarding() {
-  let guilds;
-  try {
-    guilds = (await get('/guilds'))?.guilds || [];
-  } catch { return; }
-  if (!guilds.length) return;
-  await modal({
-    title: 'Alege-ți breasla',
-    content: html`<p class="muted">Breasla ta concurează săptămânal cu celelalte. Tot XP-ul pe care îl câștigi contează pentru ea. O poți schimba mai târziu.</p>
-      <div class="stack stack-sm">${join(guilds, (g) => html`<button class="card card-pad card-link row row-nowrap" type="button" data-guild="${g.id}">
-        <span class="big-emoji" aria-hidden="true">${g.icon}</span>
-        <span class="grow"><strong>${g.name}</strong><br><span class="small muted">${g.description}</span></span>
-        ${icon('chevronRight')}
-      </button>`)}</div>`,
-    footer: html`<button class="btn btn-ghost" type="button" data-close>Mai târziu</button>`,
-    onMount: (dlg, close) => on(dlg, 'click', '[data-guild]', async (e, b) => {
-      await busy(b, async () => {
-        try {
-          const r = await post('/guilds/select', { guildId: b.dataset.guild });
-          toastOk(r.message, { icon: r.guild?.icon || '🛡️' });
-          close(true);
-        } catch (err) {
-          if (err.code === 'ALREADY_MEMBER') {
-            toastOk(err.message, { icon: '🛡️' });
-            close(true);
-          } else handleError(err);
-        }
-      });
-    }),
-  });
 }

@@ -134,7 +134,7 @@ async function sendRequest(path, { method, body, signal, idempotencyKey }, owner
     if (data?.sessionId && /^\/auth\/(?:login|register|password|logout-all|mfa\/verify)$/.test(path)) {
       csrfPending = null;
       onAuthenticated(data);
-    } else if (path === '/auth/logout' || path === '/user/account/delete') {
+    } else if (path === '/auth/logout' || path === '/user/account/delete' || (['/auth/password/reset', '/auth/email/verify'].includes(path) && data?.sessionClosed)) {
       csrfPending = null;
       onLoggedOut();
     }

@@ -19,8 +19,7 @@ export default async function home({ root, signal, alive }) {
   </div>`);
 
   const opts = { signal };
-  const [stats, deals, catalog, feed, status, wordle, quests] = await Promise.all([
-    safe(get('/community/stats', opts)),
+  const [deals, catalog, feed, status, wordle, quests] = await Promise.all([
     safe(get('/flash-deals', opts)),
     safe(get('/rewards?sort=featured', opts)),
     safe(get('/community/activity?limit=8', opts)),
@@ -32,7 +31,7 @@ export default async function home({ root, signal, alive }) {
 
   const products = (catalog?.rewards || []).slice(0, 8);
   mount(root, html`<div class="page home-page">
-    ${authed && status ? dashboard(status, wordle, quests) : hero(stats, products)}
+    ${authed && status ? dashboard(status, wordle, quests) : hero(products)}
 
     ${!authed ? html`<nav class="discovery-nav" aria-label="Explorează RewardHub">
       <a href="/magazin">${icon('bag')}<span>Magazinul de premii<small>De la primul sticker la mentorat 1:1</small></span></a>
@@ -44,7 +43,7 @@ export default async function home({ root, signal, alive }) {
 
     ${deals?.length ? html`<section class="section" aria-labelledby="deals-h">
       <div class="section-head">
-        <div><span class="eyebrow">Pentru o perioadă limitată</span><h2 id="deals-h">Mai aproape de premiul tău.</h2></div>
+        <h2 id="deals-h">Ofertele de azi</h2>
         <a href="/magazin?oferte=1">Toate ofertele</a>
       </div>
       <div class="scroller">${join(deals, dealCard)}</div>
@@ -52,7 +51,7 @@ export default async function home({ root, signal, alive }) {
 
     <section class="section" aria-labelledby="top-h">
       <div class="section-head">
-        <div><span class="eyebrow">Merită să continui</span><h2 id="top-h">Următorul tău premiu.</h2></div>
+        <h2 id="top-h">Alege ce te duce mai departe.</h2>
         <a href="/magazin">Vezi tot magazinul</a>
       </div>
       ${products.length ? productGrid(products) : html`<p class="muted">Catalogul se încarcă în curând.</p>`}
@@ -61,7 +60,7 @@ export default async function home({ root, signal, alive }) {
     <div class="grid-2">
       <section class="card card-pad" aria-labelledby="feed-h">
         <div class="card-head"><h2 class="card-title" id="feed-h">Din comunitate</h2><a class="small strong" href="/comunitate">Vezi activitatea</a></div>
-        ${feed?.length ? html`<ul class="feed">${join(feed, feedItem)}</ul>` : html`<p class="muted">Activitățile comunității vor apărea aici.</p>`}
+        ${feed?.length ? html`<ul class="feed">${join(feed.slice(0, 3), feedItem)}</ul>` : html`<p class="muted">Activitățile comunității vor apărea aici.</p>`}
       </section>
       <section class="card card-pad stack" aria-labelledby="wd-h">
         <div class="card-head"><h2 class="card-title" id="wd-h">Tech Wordle #${wordle?.puzzleNumber || 1}</h2>${wordle ? countdownEl(wordle.resetsAt, { prefix: 'Nou în' }) : ''}</div>
@@ -97,33 +96,26 @@ function heroSkeleton() {
   return html`<div class="hero"><div class="skel skel-title"></div></div>`;
 }
 
-function hero(stats, products) {
+function hero(products) {
   const featured = products.find((p) => p.id === 'rew-tricou' && p.inStock)
     || products.find((p) => p.inStock) || products[0];
   return html`<div class="landing-intro">
     <section class="hero" aria-labelledby="hero-h">
       <div class="hero-copy">
-        <span class="eyebrow">Generația Tech / RewardHub</span>
-        <h1 id="hero-h">Lucrurile bune<br>vin din <em>practică.</em></h1>
-        <p>Un quiz rezolvat. Un cuvânt ghicit. Încă o zi în care ai învățat ceva. Aici, progresul tău se transformă în premii.</p>
+        <h1 id="hero-h">Lucrurile bune<br>vin din practică.</h1>
+        <p>Rezolvă un quiz, încearcă Tech Wordle și adună puncte din ce înveți. Alege apoi un curs, o sesiune de mentorat sau ceva din colecția GT.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/inregistrare">Intră în comunitate</a>
           <a class="btn btn-outline btn-lg" href="/magazin">Explorează premiile</a>
         </div>
-        <p class="hero-note">${icon('gift')} Pornești cu <strong>1.000 AP</strong> în cont. Înscrierea e gratuită.</p>
+        <p class="hero-note">Contul este gratuit. Primul cont eligibil primește <strong>1.000 AP</strong> după confirmarea emailului.</p>
       </div>
       ${featured ? html`<a class="hero-feature" href="/produs/${encodeURIComponent(featured.id)}" aria-label="Descoperă ${featured.name}">
         <div class="feature-top"><span>Din colecția comunității</span>${icon('bag')}</div>
-        <div class="feature-art"><span class="feature-word" aria-hidden="true">TECH.</span><img src="${productImage(featured)}" alt="${featured.name}" width="400" height="400" fetchpriority="high"></div>
-        <div class="feature-caption"><div><span class="eyebrow">Îl găsești în magazin</span><strong>${featured.name}</strong></div><span class="feature-price">${num(featured.deal?.dealPrice ?? featured.price)} <small>AP</small></span></div>
+        <div class="feature-art"><img src="${productImage(featured)}" alt="${featured.name}" width="400" height="400" fetchpriority="high"></div>
+        <div class="feature-caption"><strong>${featured.name}</strong><span class="feature-price">${num(featured.deal?.dealPrice ?? featured.price)} <small>AP</small></span></div>
       </a>` : html`<div class="hero-feature feature-empty"><span class="eyebrow">Învață în ritmul tău</span><strong>Progres mic.<br>Satisfacție mare.</strong><p>Descoperă activitățile și premiile comunității.</p></div>`}
     </section>
-    ${stats ? html`<div class="community-strip" aria-label="Comunitatea în cifre">
-      <span class="community-caption">O comunitate.<br>Progres în fiecare zi.</span>
-      <div><strong>${num(stats.members)}</strong><span>membri în comunitate</span></div>
-      <div><strong>${num(stats.activeToday)}</strong><span>activi astăzi</span></div>
-      <div><strong>${num(stats.ordersThisWeek)}</strong><span>premii săptămâna aceasta</span></div>
-    </div>` : ''}
   </div>`;
 }
 
@@ -217,9 +209,9 @@ function wordleMini(w) {
 
 function howItWorks() {
   return html`<section class="section" aria-labelledby="how-h">
-    <div class="section-head"><div><span class="eyebrow">Simplu, de la început</span><h2 id="how-h">Puțin în fiecare zi. Ceva bun în timp.</h2></div><a href="/ajutor">Cum funcționează</a></div>
+    <div class="section-head"><h2 id="how-h">De la practică la premii</h2><a href="/ajutor">Cum funcționează</a></div>
     <div class="steps">
-      <div class="step">${icon('users')}<h3>Găsește-ți locul.</h3><p>Creează un cont, primește 1.000 AP și alege breasla în care vrei să crești.</p></div>
+      <div class="step">${icon('users')}<h3>Intră în comunitate</h3><p>Creează contul, confirmă emailul și alege o breaslă. Primul cont eligibil primește 1.000 AP.</p></div>
       <div class="step">${icon('play')}<h3>Fă loc pentru practică.</h3><p>Rezolvă quiz-ul, încearcă Tech Wordle și adună puncte din activitățile zilnice.</p></div>
       <div class="step">${icon('gift')}<h3>Alege ceva pentru tine.</h3><p>Transformă punctele în cursuri, mentorat, obiecte GT și alte premii din catalog.</p></div>
     </div>

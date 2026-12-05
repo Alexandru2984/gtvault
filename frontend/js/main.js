@@ -1,4 +1,5 @@
 // Punctul de intrare: sesiune, antet, rute, handler-e globale (cos, favorite), notificari, PWA.
+import { captureIdentityLink } from './identity-links.js';
 import { html, mount, on, qs, qsa, safeHref, join } from './dom.js';
 import { icon, coin } from './icons.js';
 import { post, get, enc, isAbort } from './api.js';
@@ -32,6 +33,9 @@ route('/favorite', v('wishlist'), { auth: true });
 route('/notificari', v('notifications'), { auth: true });
 route('/autentificare', v('auth'), { guest: true });
 route('/inregistrare', v('auth'), { guest: true });
+route('/recupereaza-cont', v('identity'));
+route('/confirma-email', v('identity'));
+route('/reseteaza-parola', v('identity'));
 route('/activitati', v('activities'));
 route('/wordle', v('wordle'));
 route('/clasament', v('leaderboard'));
@@ -103,11 +107,16 @@ configureRouter({
   },
 });
 
+window.addEventListener('hashchange', () => { if (captureIdentityLink()) reload(); });
+
 // ------------------------------------------------------------------ antet
 
 const POPOVER = typeof HTMLElement !== 'undefined' && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover');
 
 function renderHeader() {
+  const notice = qs('#email-notice');
+  if (notice) mount(notice, isAuthed() && state.user?.emailVerified === false
+    ? html`<div class="email-notice"><span>Confirmă emailul pentru a primi și folosi punctele AP.</span><a href="/confirma-email">Confirmă adresa</a></div>` : '');
   const box = qs('#top-actions');
   if (!box) return;
   const u = state.user;

@@ -11,6 +11,8 @@ const paths = new Map([
   ['/', /Lucrurile bune/], ['/magazin', /^Magazin$/], ['/produs/rew-templatecv', /^Template CV$/],
   ['/wordle', /Wordle/], ['/bresle', /Bresle/], ['/clasament', /Clasament/],
   ['/ajutor', /Întrebări frecvente/], ['/autentificare', /Intră în cont/],
+  ['/recupereaza-cont', /Ai uitat parola/], ['/confirma-email', /Confirmă adresa de email/],
+  ['/reseteaza-parola', /Alege o parolă nouă/],
 ]);
 const browser = await chromium.launch();
 const errors = [], probes = [], api = {};
@@ -38,6 +40,9 @@ try {
   async function ready(path) {
     const response = await page.goto(origin + path);
     assert.equal(response.status(), 200, path);
+    if (['/recupereaza-cont', '/confirma-email', '/reseteaza-parola'].includes(path)) {
+      assert.match(response.headers()['x-robots-tag'], /noindex/);
+    }
     await waitForRenderedPage(page, path);
     const heading = (await page.locator('#main h1').first().textContent()).replace(/\s+/g, ' ').trim();
     assert.match(heading, paths.get(path), path);
@@ -91,16 +96,17 @@ try {
     await response.json();
     api[path] = status;
   }
-  for (const name of ['api.js', 'store.js', 'main.js', 'session-settings.js']) {
-    const response = await context.request.get(origin + '/js/' + name);
+  for (const name of ['js/api.js', 'js/store.js', 'js/main.js', 'js/session-settings.js', 'js/identity-links.js',
+    'js/views/identity.js', 'css/app.css', 'images/type/ibm-plex-sans-latin.woff2', 'images/type/ibm-plex-sans-latin-ext.woff2']) {
+    const response = await context.request.get(origin + '/' + name);
     assert.equal(response.status(), 200);
     const served = createHash('sha256').update(await response.body()).digest('hex');
-    assert.equal(served, createHash('sha256').update(await readFile(`frontend/js/${name}`)).digest('hex'));
+    assert.equal(served, createHash('sha256').update(await readFile(`frontend/${name}`)).digest('hex'));
   }
   assert.equal(writes, 0, 'No API mutation may be attempted during a public check.');
   assert.deepEqual(errors, []);
   await writeFile(`${output}/verification.json`, JSON.stringify({ probes, api, writes, scriptErrors: errors,
     anonymousSession: false, privateApi: 401, staleClient: 426, secureHttpOnlyCsrf: true, javascriptRendered: true,
     renderPredicate: 'synchronous boolean', sourceHashes: true, allImagesDecoded: true, checkedAt: new Date().toISOString() }, null, 2));
-  console.log('Public checks passed: 40 rendered layouts, 11 API reads, cookie policy and module hashes; no API writes.');
+  console.log(`Public checks passed: ${probes.length} rendered layouts, 11 API reads, cookie policy and asset hashes; no API writes.`);
 } finally { await browser.close(); }

@@ -4,6 +4,9 @@ import { setMeta, SITE } from '../seo.js';
 export const HELP_DESCRIPTION = 'Cum câștigi puncte de activitate, comanzi premii și îți gestionezi contul RewardHub.';
 
 const questions = [
+  ['De ce trebuie să confirm emailul?', html`Confirmarea arată că adresa îți aparține și activează operațiile cu AP. Deschide <a href="/confirma-email">linkul din email</a>, introdu parola contului și confirmă. Apoi intră din nou în cont. Primul cont eligibil primește 1.000 AP; invitațiile acordă bonusuri după confirmarea ambelor adrese, cu cel mult 20 de recomandări premiate pentru cel care invită.`],
+  ['Nu am primit emailul sau am uitat parola. Ce fac?', html`Verifică folderul spam și adresa introdusă. Poți <a href="/confirma-email">cere confirmarea din nou</a> sau <a href="/recupereaza-cont">reseta parola</a>. Linkurile expiră după 24 de ore pentru confirmare și 30 de minute pentru resetare. Resetarea reușită închide sesiunile, iar verificarea în doi pași rămâne activă.`],
+  ['Primesc bonusul dacă îmi refac contul?', html`Ștergerea și refacerea contului cu aceeași adresă nu repetă bonusurile de înscriere sau invitație timp de 90 de zile. Soldurile și comenzile conturilor existente nu se resetează la confirmarea emailului.`],
   ['Cum câștig puncte de activitate?', html`Revendică recompensa zilnică, răspunde la quiz și termină misiunile din <a href="/activitati">Activități</a>. Poți juca și <a href="/wordle">Tech Wordle</a>. Soldul și mișcările apar în <a href="/istoric">istoricul de puncte</a>.`],
   ['Cum folosesc punctele?', html`Alege o recompensă din <a href="/magazin">magazin</a> și adaug-o în coș. Verifică totalul înainte de a plasa comanda.`],
   ['Unde găsesc voucherul sau AWB-ul?', html`Deschide comanda din <a href="/comenzi">Comenzile mele</a>. Codul digital apare lângă produs, iar AWB-ul apare după ce echipa îl adaugă la expediere.`],
