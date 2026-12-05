@@ -1,6 +1,6 @@
 # Publicarea și operarea RewardHub
 
-Versiunea activă este `fa5425d` (Spring Boot 4.1.3, limite administrative și timeout-uri PostgreSQL), cu schema V15 și revenire la `3d05e2d`. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
+Versiunea activă este `d6fb58e` (confirmarea emailului, recuperare prin Resend și interfață rafinată), cu schema V16. Setul de revenire păstrează `fa5425d`; JAR-ul precedent funcționează pe schema aditivă V16, dar nu impune noua confirmare. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
 
 
 ## Publicarea din 4 decembrie 2026
@@ -260,6 +260,10 @@ Câmpurile de programare și expirare folosesc explicit `Europe/Bucharest`. Orel
 Notificarea wishlist pentru o ofertă manuală se declanșează la creare dacă oferta începe imediat și produsul are stoc. Pornirea ulterioară a unei oferte programate nu are încă un mecanism persistent de notificare; acesta rămâne în plan împreună cu deduplicarea și reîncercările.
 
 ## Confirmarea emailului și recuperarea parolei — V16
+
+Publicat ca `d6fb58e` la 5 decembrie 2026, după 306 teste backend, 17 frontend, 2 de tooling și fluxurile complete în browser. Restaurarea izolată a dumpului a păstrat toate cele 38 de tabele vechi. După migrarea live, coloanele și rândurile vechi au aceleași amprente, cu o intrare nouă Flyway pentru V16 și cinci tabele noi; sunt 43 de tabele în total, inclusiv istoricul Flyway. Soldurile, conturile, comenzile și catalogul au rămas intacte. Configurația privată păstrează valorile anterioare și adaugă numai parametrii de email și credentialul systemd.
+
+Trei răspunsuri 200 consecutive au confirmat redeschiderea. Cele 55 de combinații de pagină/lățime și 11 sonde GET au trecut pe domeniul public, inclusiv formularele noi, noindex, HttpOnly/CSRF, accesul anonim 401, clientul vechi 426 și hashurile JS/CSS/fonturilor. Nicio scriere de test nu a fost trimisă producției și migrarea nu a creat mesaje de email. Originea HTTPS refuză API-ul direct; HTTP redirecționează. Backupul folosește același director și un singur set pentru `fa5425d`.
 
 V16 este aditivă: adaugă starea confirmării în `users`, evidența bonusurilor de invitație și tabelele `auth_email_tokens`, `auth_email_jobs`, `auth_email_limits`, `auth_signup_claims`. Conturile existente rămân neconfirmate, cu soldurile și comenzile intacte; bonusul lor de înscriere este marcat deja acordat. Nu trimite automat emailuri la migrare. Cererile de confirmare sunt inițiate de utilizator. Conturile noi pornesc cu zero AP și primesc bonusul numai după confirmare.
 
