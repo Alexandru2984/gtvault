@@ -1,0 +1,37 @@
+[Unit]
+Description=RewardHub API backup and mail queue health
+After=network-online.target gtshop.service
+Wants=network-online.target
+RequiresMountsFor=/var/backups/gtshop
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/gtshop/operations.py health
+TimeoutStartSec=45s
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/backups/gtshop
+InaccessiblePaths=/root /home /etc/gtshop
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_AUDIT_WRITE
+AmbientCapabilities=CAP_SETUID CAP_SETGID
+MemoryMax=128M
+CPUQuota=25%
+TasksMax=32
+StandardOutput=journal
+StandardError=journal

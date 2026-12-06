@@ -1,6 +1,9 @@
 # Compiled class file
 *.class
 
+# Python operations checks
+__pycache__/
+
 # Log file
 *.log
 

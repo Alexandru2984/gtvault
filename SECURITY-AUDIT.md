@@ -1,6 +1,20 @@
 # Audit RewardHub
 
-Evaluare începută la 11 noiembrie 2026, actualizată la 5 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
+Evaluare începută la 11 noiembrie 2026, actualizată la 6 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
+
+## SEC-14: backup verificat și monitorizare — etapă locală din 6 decembrie 2026
+
+Automatizarea este implementată local în [deploy/ops](deploy/ops/README.md), cu o cheie aleatorie de 384 biți trecută prin systemd credentials și GPG AES-256. Dumpul și amprentele SHA-256 ale tuturor rândurilor folosesc un snapshot PostgreSQL comun, verificat inclusiv cu scrieri concurente pe date sintetice. Fiecare arhivă este decriptată, verificată și restaurată într-un container fără rețea sau mounturi ale gazdei, înainte de publicarea atomică. Retenția păstrează șapte copii verificate în directorul existent; un eșec nu șterge copia bună anterioară sau fișierele de revenire ale proprietarului.
+
+Health verifică backendul, catalogul public, vechimea/integritatea backupului și joburile eligibile de email mai vechi de cinci minute. Stările și jurnalul conțin coduri fixe și agregate. Monitorul nu primește cheia de backup sau configurația aplicației. Serviciul de backup folosește numai socketuri Unix; accesul la Docker rămâne privilegiat, iar restricțiile systemd ale clientului nu se transferă daemonului. Containerul de restaurare are separat utilizator fără root, capabilități eliminate, filesystem read-only, tmpfs pentru baza temporară de maximum 384 MiB, memorie de 512 MiB fără swap și un CPU; nu are loguri Docker persistente. Testul verifică politica efectivă prin inspectarea containerului, inclusiv absența volumelor și mounturilor gazdei.
+
+Revizuirea CISO tratează pierderea datelor și o restaurare incompletă, divulgarea secretelor prin copii și consumul de resurse ori raportarea falsă a succesului. Un compromis al gazdei poate expune baza și cheia locală; criptarea nu reduce singură această arie de impact. Repetiția verifică restaurarea, integritatea, arhive alterate, intrări tar periculoase, concurența, retenția, curățarea și restricțiile systemd, exclusiv cu date sintetice. Nu măsoară capacitatea la încărcare sau recuperarea pe un VPS înlocuit. ALE, RPO/RTO efective și MTTD nu sunt măsurate.
+
+Dovezi locale: 16 scenarii au trecut sub restricțiile serviciului de backup; cele 11 verificări relevante au trecut separat sub restricțiile monitorului. Au trecut verificarea unităților/timerelor, YAML-ul workflow-ului și scanarea Gitleaks a istoricului și fișierelor noi. Nu s-au rulat fluxuri funcționale pe date reale și nu s-au trimis emailuri.
+
+**Stare: verificată local, neactivată.** Push-ul aparține proprietarului conform regulii curente. Instalatorul refuză schimbări până când CI este verde pentru SHA-ul exact, inclusiv noul job de recuperare. Nu s-au creat cheia, unitățile persistente sau backupuri programate în producție. Aplicația rămâne la `a6c6a06`, cu [CI #40 verde](https://github.com/Alexandru2984/gtvault/actions/runs/47562710100) și aceleași artefacte ca `d6fb58e`.
+
+Nu a fost confirmat un upload extern programat, o cheie păstrată separat de VPS sau un canal de alertare activ pentru RewardHub. Scriptul general al VPS-ului găsit pe disc nu are încă dovadă de programare și succes recent. Alertele externe așteaptă instrucțiunea operatorului; nu s-au trimis mesaje. Monitorizarea pe aceeași gazdă nu detectează pierderea ei. SEC-14 rămâne deschis până la activare și la tratarea acestor limite; verdict: **MITIGATE THEN SHIP** pentru automatizare, fără certificare de securitate sau conformitate.
 
 ## Confirmarea emailului și recuperarea parolei — 5 decembrie 2026
 
@@ -212,7 +226,7 @@ Au fost găsite 3 conturi și 16 achiziții în baza live la verificarea iniția
 | SEC-11 | P2 | Pagina de coș putea citi starea înainte de încheierea adăugării | Citirile așteaptă modificările aceleiași sesiuni. Regresie unitară și browser |
 | SEC-12 | P2 | CSP live permitea scripturi inline fără nonce | CSP publicată cu nonce per răspuns și surse explicite pentru integrarea Cloudflare |
 | SEC-13 | P2 | Verificarea legacy a voucherului trimite codul în query string | Interfața nouă folosește POST. GET este păstrat pentru compatibilitate, iar logarea parametrilor vechi trebuie urmărită |
-| SEC-14 | P2 | Nu a fost confirmat un program complet de backup și alertare pentru acest proiect | Backup complet și restaurare izolată executate. Automatizarea, retenția și copia externă rămân de configurat |
+| SEC-14 | P2 | Nu a fost confirmat un program complet de backup și alertare pentru acest proiect | Backup criptat, restaurare automată, retenție și health implementate/testate local; activarea așteaptă push-ul proprietarului și CI verde pe SHA-ul exact. Copia externă, cheia externă și alertarea rămân neconfirmate |
 | SEC-15 | P2 | JavaScript-ul vechi, imaginile și service workerul nu corespundeau noii interfețe | Resurse locale completate, iconuri PWA valide și fallback offline. API-urile și datele personale sunt excluse din cache-ul workerului |
 | SEC-16 | P2 | CI verifica numai sintaxa fișierului JavaScript vechi | Verificări de module, rute, browser, dependențe și secrete pregătite în workflow |
 | SEC-17 | P1 | Logout-ul din interfață elimina numai copia locală, iar tokenul copiat rămânea utilizabil | Sesiuni server-side legate de JWT, revocare individuală și logout server-side publicate. Verificate cu PostgreSQL izolat și în CI |
@@ -293,7 +307,7 @@ Datele implicate includ informații de cont, activitate, conținut comunitar și
 
 Pentru incidentele care îndeplinesc condițiile articolului 33 GDPR, notificarea autorității se face fără întârzieri nejustificate și, când este fezabil, în cel mult 72 de ore de la luarea la cunoștință. Comunicarea către persoanele afectate are condițiile distincte din articolul 34. [Regulamentul UE 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng)
 
-Furnizorii observați sunt Cloudflare, găzduirea VPS și GitHub pentru surse/CI. Nu au fost adăugați furnizori de email, plăți sau curierat. Contractele de prelucrare și evaluările furnizorilor nu au fost puse la dispoziție pentru verificare.
+Furnizorii observați sunt Cloudflare, găzduirea VPS, GitHub pentru surse/CI și Resend pentru emailurile tranzacționale, activat pentru RewardHub la 5 decembrie 2026. Nu au fost adăugați furnizori de plăți sau curierat. Contractele de prelucrare și evaluările furnizorilor nu au fost puse la dispoziție pentru verificare.
 
 ## Rezultate și limite
 

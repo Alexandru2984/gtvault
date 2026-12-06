@@ -1,0 +1,47 @@
+[Unit]
+Description=RewardHub encrypted backup and isolated restore verification
+Requires=docker.service
+After=docker.service postgresql.service
+RequiresMountsFor=/var/backups/gtshop /opt/gtshop/releases
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PYTHONDONTWRITEBYTECODE=1
+LoadCredential=backup-passphrase:/etc/gtshop/backup-passphrase
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/gtshop/operations.py backup
+ExecStopPost=/usr/bin/python3 -B /usr/local/libexec/gtshop/operations.py cleanup
+TimeoutStartSec=15min
+TimeoutStopSec=45s
+RuntimeDirectory=gtshop-operations
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/var/backups/gtshop /run/gtshop-operations
+InaccessiblePaths=/root /home
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_DAC_READ_SEARCH CAP_CHOWN CAP_AUDIT_WRITE
+# Preserve the two capabilities across exec so runuser can drop to postgres.
+AmbientCapabilities=CAP_SETUID CAP_SETGID
+MemoryMax=1G
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=128
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

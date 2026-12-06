@@ -72,6 +72,26 @@ jobs:
             test-results/browser/
           retention-days: 7
 
+  operations:
+    name: Operations recovery checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Fetch pinned restore image
+        run: |
+          python3 --version
+          gpg --version
+          image=$(python3 -B -c 'import sys; sys.path.insert(0,"deploy/ops"); import operations; print(operations.IMAGE)')
+          docker pull "$image"
+      - name: Encrypted recovery and failure checks on synthetic data
+        env:
+          REWARDHUB_OPS_INTEGRATION: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: sudo python3 -B deploy/ops/check_service.py
+      - name: Validate service and timer definitions
+        run: systemd-analyze verify deploy/ops/gtshop-*.service deploy/ops/gtshop-*.timer
+
   secrets:
     name: Git history secret scan
     runs-on: ubuntu-latest

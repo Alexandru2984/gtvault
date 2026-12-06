@@ -1,6 +1,12 @@
 # Publicarea și operarea RewardHub
 
-Versiunea activă este `d6fb58e` (confirmarea emailului, recuperare prin Resend și interfață rafinată), cu schema V16. Setul de revenire păstrează `fa5425d`; JAR-ul precedent funcționează pe schema aditivă V16, dar nu impune noua confirmare. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
+Versiunea activă este `a6c6a06`, cu aceleași artefacte de aplicație ca `d6fb58e` (confirmarea emailului, recuperare prin Resend și interfață rafinată), cu schema V16. Alinierea metadatelor la `a6c6a06` a urmat [CI #40 verde](https://github.com/Alexandru2984/gtvault/actions/runs/47562710100). Setul de revenire păstrează `fa5425d`; JAR-ul precedent funcționează pe schema aditivă V16, dar nu impune noua confirmare. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
+
+## Automatizarea backupului — etapă locală din 6 decembrie 2026
+
+[Scriptul, unitățile, verificările CI și runbookul](ops/README.md) pregătesc backup zilnic criptat, restaurare izolată înainte de publicarea fiecărei copii, șapte arhive păstrate în directorul existent și health local la două minute. Etapa nu este activată în producție. Instalatorul cere checkout curat și toate joburile CI verzi pentru SHA-ul exact; push-ul aparține proprietarului, conform regulii curente din `AGENTS.md`.
+
+Copia externă, păstrarea cheii separat de VPS și trimiterea alertelor către operator rămân neconfirmate. Existența unor scripturi generale pe VPS nu demonstrează programarea sau succesul lor recent. Nu echivala această etapă locală cu o recuperare verificată după pierderea întregului VPS.
 
 
 ## Publicarea din 4 decembrie 2026

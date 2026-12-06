@@ -1,0 +1,11 @@
+[Unit]
+Description=RewardHub local health every two minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=gtshop-health.service
+
+[Install]
+WantedBy=timers.target

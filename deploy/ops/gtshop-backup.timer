@@ -1,0 +1,11 @@
+[Unit]
+Description=RewardHub daily verified backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+RandomizedDelaySec=10min
+Persistent=yes
+Unit=gtshop-backup.service
+
+[Install]
+WantedBy=timers.target
