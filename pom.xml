@@ -26,6 +26,7 @@
     <jacoco.version>0.8.16</jacoco.version>
     <!-- Remediul deja verificat este mai nou decât versiunea gestionată de BOM. -->
     <commons-lang3.version>3.21.0</commons-lang3.version>
+    <tomcat.version>11.0.30</tomcat.version>
   </properties>
 
   <dependencies>
