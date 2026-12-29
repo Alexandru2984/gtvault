@@ -31,9 +31,18 @@ public class ProposalController {
 
     @GetMapping
     @RateLimit(name = "proposals-read", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
-    @Operation(summary = "Lista propunerilor (sort = top | new)")
-    public List<Map<String, Object>> list(@RequestParam(defaultValue = "top") String sort) {
-        return proposals.list(currentUser.optionalId(), sort);
+    @Operation(summary = "Lista propunerilor (sort = top | new, status, category)")
+    public List<Map<String, Object>> list(@RequestParam(defaultValue = "top") String sort,
+                                          @RequestParam(required = false) String status,
+                                          @RequestParam(required = false) String category) {
+        return proposals.list(currentUser.optionalId(), sort, status, category);
+    }
+
+    @GetMapping("/roadmap")
+    @RateLimit(name = "proposals-read", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
+    @Operation(summary = "Sumarul public al deciziilor de produs (în analiză, aprobate, implementate)")
+    public Map<String, Object> roadmap() {
+        return proposals.roadmap(currentUser.optionalId());
     }
 
     @GetMapping("/categories")

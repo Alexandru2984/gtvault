@@ -67,6 +67,7 @@ export default async function order({ root, params, query, signal, alive }) {
                 <code>${i.voucherCode}</code>
                 ${i.redeemed ? html`<span class="tag tag-muted">Folosit</span>` : html`<button class="btn btn-secondary btn-sm" type="button" data-copy="${i.voucherCode}">${icon('copy')} Copiază</button>`}
               </div>` : ''}
+              ${i.redemptionInstructions ? html`<p class="xsmall muted voucher-instructions">ℹ️ ${i.redemptionInstructions}</p>` : ''}
               ${delivered && i.fulfillment !== 'BADGE' ? html`<a class="small strong" href="/produs/${enc(i.rewardId)}#recenzii">⭐ Lasă o recenzie și primești AP</a>` : ''}
             </div>`)}
           </section>

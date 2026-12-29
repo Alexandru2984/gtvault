@@ -79,7 +79,7 @@ public class SecurityConfig {
                         "/api/guilds", "/api/guilds/challenges",
                         "/api/community/**",
                         "/api/users/*",
-                        "/api/proposals", "/api/proposals/categories",
+                        "/api/proposals", "/api/proposals/categories", "/api/proposals/roadmap",
                         "/api/skills", "/api/skills/modules/*", "/api/skills/bug-hunter",
                         "/api/meta/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

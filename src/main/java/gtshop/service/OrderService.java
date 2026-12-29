@@ -70,7 +70,8 @@ public class OrderService {
     }
 
     public record ItemView(String id, String rewardId, String name, int quantity, int unitPrice, int pointsSpent,
-                           int flashUnits, String fulfillment, String status, String voucherCode, boolean redeemed) {}
+                           int flashUnits, String fulfillment, String status, String voucherCode, boolean redeemed,
+                           String redemptionInstructions) {}
 
     public record Step(String status, String label, boolean reached, boolean current, Instant at) {}
 
@@ -200,7 +201,38 @@ public class OrderService {
         res.put("quantity", p.getQuantity());
         res.put("issuedAt", p.getPurchaseDate());
         res.put("redeemedAt", p.getRedeemedAt());
+        res.put("instructions", digitalInstructions(p.getRewardId(), p.getRewardName(), p.getFulfillment()));
         return res;
+    }
+
+    public static String digitalInstructions(String rewardId, String rewardName, String fulfillment) {
+        if (Reward.FULFILLMENT_PHYSICAL.equals(fulfillment)) {
+            return null;
+        }
+        if (Reward.FULFILLMENT_BADGE.equals(fulfillment)) {
+            return "Insigna exclusivă a fost activată automat pe profilul tău public și în colecția de insigne.";
+        }
+        String id = rewardId == null ? "" : rewardId;
+        String lower = rewardName == null ? "" : rewardName.toLowerCase(Locale.ROOT);
+        if ("rew-mentorat".equals(id) || lower.contains("mentorat")) {
+            return "Trimite codul de voucher coordonatorului tău de track pe Discord/platforma GT pentru a rezerva sesiunea 1:1 de 60 de minute.";
+        }
+        if ("rew-meet".equals(id) || lower.contains("meet")) {
+            return "Prezintă codul de voucher la confirmarea participării în canalul oficial Generația Tech pentru invitația la următoarea sesiune Meet & Greet.";
+        }
+        if ("rew-udemy".equals(id) || lower.contains("udemy")) {
+            return "Trimite codul echipei Generația Tech pentru activarea accesului Udemy de 30 de zile pe adresa de email confirmată a contului tău.";
+        }
+        if ("rew-alltracks".equals(id) || lower.contains("track")) {
+            return "Transmite codul în suportul Generația Tech pentru deblocarea accesului de 30 de zile la toate track-urile educaționale.";
+        }
+        if ("rew-templatecv".equals(id) || lower.contains("cv")) {
+            return "Prezintă codul în comunitatea Generația Tech pentru a primi pachetul editabil de CV și ghidul de structurare pentru interviuri.";
+        }
+        if ("rew-ghidgpt".equals(id) || lower.contains("chatgpt") || lower.contains("ghid")) {
+            return "Folosește codul de voucher în canalul de resurse Generația Tech pentru descărcarea ghidului digital complet.";
+        }
+        return "Păstrează codul de voucher și transmite-l echipei Generația Tech pentru activarea premiului digital.";
     }
 
     // ------------------------------------------------------------------ mapare
@@ -228,7 +260,9 @@ public class OrderService {
                     p.getUnitPrice() == null ? p.getPointsSpent() : p.getUnitPrice(), p.getPointsSpent(), p.getFlashUnits(),
                     p.getFulfillment(), p.getStatus(),
                     digital && !ShopOrder.CANCELLED.equals(p.getStatus()) ? p.getVoucherCode() : null,
-                    p.getRedeemedAt() != null));
+                    p.getRedeemedAt() != null,
+                    digital && !ShopOrder.CANCELLED.equals(p.getStatus())
+                            ? digitalInstructions(p.getRewardId(), p.getRewardName(), p.getFulfillment()) : null));
             count += p.getQuantity();
         }
         List<String> flow = o.isRequiresShipping() ? PHYSICAL_FLOW : DIGITAL_FLOW;

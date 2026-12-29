@@ -2,11 +2,12 @@ import { html, mount, join, qs, on } from '../dom.js';
 import { get, query, isAbort } from '../api.js';
 import { icon } from '../icons.js';
 import { plural } from '../format.js';
-import { productGrid, skeletonGrid, emptyState } from '../components.js';
+import { productGrid, productCard, skeletonGrid, emptyState } from '../components.js';
 import { setMeta } from '../seo.js';
 import { setQuery } from '../router.js';
 import { handleError } from '../ui.js';
 import { comparedIds, compareLink } from '../compare.js';
+import { isAuthed } from '../store.js';
 
 const SORT_LABELS = {
   featured: 'Recomandate',
@@ -21,6 +22,7 @@ export default async function shop({ root, query: q0, signal, alive }) {
   const f = {
     q: (q0.q || '').slice(0, 80),
     cat: q0.cat || '',
+    colectie: q0.colectie || '',
     sort: SORT_LABELS[q0.sort] ? q0.sort : 'featured',
     stoc: q0.stoc === '1',
     oferte: q0.oferte === '1',
@@ -39,6 +41,7 @@ export default async function shop({ root, query: q0, signal, alive }) {
       </div>
       <a class="btn btn-secondary" href="${compareLink()}" data-compare-link>Compară (${comparedIds().length})</a>
     </div>
+    <section class="collections-bar" id="shop-collections" aria-label="Colecții tematice" hidden></section>
     <div class="shop-tools">
       <form class="shop-search" role="search" data-shop-search>
         ${icon('search')}
@@ -65,6 +68,35 @@ export default async function shop({ root, query: q0, signal, alive }) {
 
   let ctrl = null;
   let categories = [];
+  let collectionsData = null;
+
+  get('/rewards/collections', { signal }).then((res) => {
+    if (!alive()) return;
+    collectionsData = res;
+    renderCollections();
+    if (f.colectie) load();
+  }).catch(() => {});
+
+  function renderCollections() {
+    const bar = qs('#shop-collections', root);
+    if (!bar || !collectionsData) return;
+    const cols = collectionsData.collections || [];
+    const recs = collectionsData.recommended || [];
+    if (!cols.length && !recs.length) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    const activeCol = cols.find((c) => c.id === f.colectie);
+    mount(bar, html`<div class="stack stack-sm">
+      <div class="chips" role="group" aria-label="Colecții de premii">
+        ${isAuthed() && recs.length ? html`<button class="chip collection-chip" type="button" data-collection="recommended" aria-pressed="${String(f.colectie === 'recommended')}">✨ Pentru tine <span class="n">${recs.length}</span></button>` : ''}
+        ${join(cols, (c) => html`<button class="chip collection-chip" type="button" data-collection="${c.id}" aria-pressed="${String(f.colectie === c.id)}">${c.icon} ${c.title} <span class="n">${(c.rewardIds || []).length}</span></button>`)}
+      </div>
+      ${f.colectie === 'recommended' ? html`<p class="xsmall muted">Recomandări explicate transparent pe baza traseului tău tehnic, ofertelor active și soldului de AP.</p>`
+        : activeCol ? html`<p class="xsmall muted">${activeCol.subtitle}</p>` : ''}
+    </div>`);
+  }
 
   function renderCats() {
     mount(qs('#shop-cats', root), html`
@@ -78,7 +110,8 @@ export default async function shop({ root, query: q0, signal, alive }) {
     const local = ctrl;
     const onAbort = () => local.abort();
     signal.addEventListener('abort', onAbort, { once: true });
-    setQuery({ q: f.q, cat: f.cat, sort: f.sort === 'featured' ? '' : f.sort, stoc: f.stoc ? 1 : '', oferte: f.oferte ? 1 : '' });
+    setQuery({ q: f.q, cat: f.cat, colectie: f.colectie, sort: f.sort === 'featured' ? '' : f.sort, stoc: f.stoc ? 1 : '', oferte: f.oferte ? 1 : '' });
+    renderCollections();
     try {
       const r = await get(`/rewards${query({ q: f.q, category: f.cat, sort: f.sort, inStock: f.stoc })}`, { signal: local.signal });
       if (!alive() || local.signal.aborted) return;
@@ -86,10 +119,28 @@ export default async function shop({ root, query: q0, signal, alive }) {
       renderCats();
       let list = r.rewards || [];
       if (f.oferte) list = list.filter((x) => x.deal);
-      qs('#shop-count', root).textContent = f.q || f.cat || f.stoc || f.oferte
+      const reasonById = new Map();
+      if (f.colectie && collectionsData) {
+        if (f.colectie === 'recommended') {
+          for (const rec of collectionsData.recommended || []) {
+            if (rec.reward?.id) reasonById.set(rec.reward.id, rec.reason);
+          }
+          list = list.filter((x) => reasonById.has(x.id));
+        } else {
+          const found = (collectionsData.collections || []).find((c) => c.id === f.colectie);
+          if (found) {
+            const allowed = new Set(found.rewardIds || []);
+            list = list.filter((x) => allowed.has(x.id));
+          }
+        }
+      }
+      qs('#shop-count', root).textContent = f.q || f.cat || f.colectie || f.stoc || f.oferte
         ? `${plural(list.length, 'premiu găsit', 'premii găsite')}`
         : `${plural(list.length, 'premiu', 'premii')} în catalog`;
-      mount(qs('#shop-results', root), list.length ? productGrid(list) : emptyState({
+      const grid = reasonById.size
+        ? html`<div class="products">${join(list, (item) => html`<div class="rec-card-wrap">${reasonById.get(item.id) ? html`<span class="rec-reason">${reasonById.get(item.id)}</span>` : ''}${productCard(item)}</div>`)}</div>`
+        : productGrid(list);
+      mount(qs('#shop-results', root), list.length ? grid : emptyState({
         icon: '🔍',
         title: 'Niciun premiu nu se potrivește',
         text: f.oferte ? 'Nu sunt oferte flash active pe filtrul ales. Revino mâine — ofertele se schimbă zilnic.' : 'Încearcă alt termen de căutare sau șterge filtrele.',
@@ -119,7 +170,13 @@ export default async function shop({ root, query: q0, signal, alive }) {
       e.preventDefault();
       clearTimeout(timer);
       f.q = input.value.trim().slice(0, 80);
+      if (f.q) f.colectie = '';
       input.blur();
+      load();
+    }),
+    on(root, 'click', '[data-collection]', (e, b) => {
+      const target = b.dataset.collection;
+      f.colectie = f.colectie === target ? '' : target;
       load();
     }),
     on(root, 'click', '[data-cat]', (e, b) => { f.cat = b.dataset.cat; load(); }),
@@ -131,7 +188,7 @@ export default async function shop({ root, query: q0, signal, alive }) {
     }),
     on(root, 'change', '#shop-sort', (e, s) => { f.sort = s.value; load(); }),
     on(root, 'click', '[data-reset]', () => {
-      Object.assign(f, { q: '', cat: '', sort: 'featured', stoc: false, oferte: false });
+      Object.assign(f, { q: '', cat: '', colectie: '', sort: 'featured', stoc: false, oferte: false });
       input.value = '';
       qs('#shop-sort', root).value = 'featured';
       for (const b of root.querySelectorAll('[data-toggle]')) b.setAttribute('aria-pressed', 'false');

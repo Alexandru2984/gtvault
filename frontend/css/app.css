@@ -1267,3 +1267,20 @@ a.feed-item:hover .feed-title { color: var(--brand); }
 .skill-question-block { padding-top: 12px; border-top: 1px solid var(--border); }
 .skill-question-block:first-child { padding-top: 0; border-top: 0; }
 .skill-explanation { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+
+/* ---------------------------------------------------------------- colectii magazin, roadmap & instructiuni digitale */
+.collections-bar { padding: 4px 0; }
+.collection-chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.rec-card-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rec-reason { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-size: 0.76rem; font-weight: 700; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voucher-instructions { padding: 8px 10px; border-radius: var(--radius-xs); background: var(--surface-2); border-left: 3px solid var(--brand); line-height: 1.45; }
+.roadmap-stages { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 720px) { .roadmap-stages { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.roadmap-stage {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px;
+  border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+.roadmap-stage strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.roadmap-stage:hover { border-color: var(--border-strong); }
+.roadmap-stage[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink); }

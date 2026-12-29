@@ -59,13 +59,65 @@ public class ProposalService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list(Optional<String> currentUserId, String sort) {
+        return list(currentUserId, sort, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> list(Optional<String> currentUserId, String sort, String statusFilter, String categoryFilter) {
+        String st = statusFilter == null || statusFilter.isBlank() || "ALL".equalsIgnoreCase(statusFilter.trim())
+                ? null : statusFilter.trim().toUpperCase(java.util.Locale.ROOT);
+        if (st != null && !STATUSES.contains(st)) {
+            throw ApiException.badRequest("Filtru de status invalid.");
+        }
+        String cat = categoryFilter == null || categoryFilter.isBlank() || "ALL".equalsIgnoreCase(categoryFilter.trim())
+                ? null : categoryFilter.trim();
+        if (cat != null && !CATEGORIES.contains(cat)) {
+            throw ApiException.badRequest("Categorie invalidă.");
+        }
         var limit = org.springframework.data.domain.PageRequest.of(0, 200);
         List<RewardProposal> list = "new".equalsIgnoreCase(sort)
                 ? proposals.findPublicNewest(limit)
                 : proposals.findPublicTop(limit);
         Set<String> voted = currentUserId.map(id -> (Set<String>) new HashSet<>(votes.findActiveProposalIdsByUser(id)))
                 .orElse(Set.of());
-        return list.stream().map(p -> view(p, voted.contains(p.getId()), currentUserId.orElse(null))).toList();
+        return list.stream()
+                .filter(p -> st == null || st.equals(p.getStatus()))
+                .filter(p -> cat == null || cat.equals(p.getCategory()))
+                .map(p -> view(p, voted.contains(p.getId()), currentUserId.orElse(null)))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> roadmap(Optional<String> currentUserId) {
+        var limit = org.springframework.data.domain.PageRequest.of(0, 200);
+        List<RewardProposal> all = proposals.findPublicTop(limit);
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("PENDING", 0);
+        counts.put("APPROVED", 0);
+        counts.put("IMPLEMENTED", 0);
+        counts.put("REJECTED", 0);
+        for (RewardProposal p : all) {
+            counts.merge(p.getStatus(), 1, Integer::sum);
+        }
+        String uid = currentUserId.orElse(null);
+        Set<String> voted = currentUserId.map(id -> (Set<String>) new HashSet<>(votes.findActiveProposalIdsByUser(id)))
+                .orElse(Set.of());
+        List<Map<String, Object>> inProgress = all.stream()
+                .filter(p -> "APPROVED".equals(p.getStatus()))
+                .limit(5)
+                .map(p -> view(p, voted.contains(p.getId()), uid))
+                .toList();
+        List<Map<String, Object>> shipped = all.stream()
+                .filter(p -> "IMPLEMENTED".equals(p.getStatus()))
+                .limit(5)
+                .map(p -> view(p, voted.contains(p.getId()), uid))
+                .toList();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("counts", counts);
+        out.put("approved", inProgress);
+        out.put("implemented", shipped);
+        out.put("categories", CATEGORIES);
+        return out;
     }
 
     @Transactional

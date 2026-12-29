@@ -1,5 +1,5 @@
 import { html, mount, join, qs, on, formData } from '../dom.js';
-import { get, post, enc, isAbort } from '../api.js';
+import { get, post, enc, query as qstr, isAbort } from '../api.js';
 import { icon } from '../icons.js';
 import { num, rating as fmtRating, timeAgo } from '../format.js';
 import { PROPOSAL_STATUS, emptyState, loginPrompt, skeletonPage } from '../components.js';
@@ -13,16 +13,21 @@ export default async function community({ root, query, signal, alive }) {
   setMeta({ title: 'Comunitate', description: 'Ce se întâmplă în comunitatea Generația Tech: insigne deblocate, recenzii, premii revendicate și propuneri de premii noi votate de membri.' });
   mount(root, skeletonPage());
   let sort = query.sort === 'new' ? 'new' : 'top';
+  let statusFilter = ['PENDING', 'APPROVED', 'IMPLEMENTED'].includes((query.status || '').toUpperCase())
+    ? query.status.toUpperCase() : 'ALL';
+  let categoryFilter = query.cat || '';
   let stats;
   let feed;
   let proposals;
   let categories;
+  let roadmap;
   try {
-    [stats, feed, proposals, categories] = await Promise.all([
+    [stats, feed, proposals, categories, roadmap] = await Promise.all([
       get('/community/stats', { signal }).catch(() => null),
       get('/community/activity?limit=25', { signal }).catch(() => []),
-      get(`/proposals?sort=${sort}`, { signal }),
+      get(`/proposals${qstr({ sort, status: statusFilter === 'ALL' ? '' : statusFilter, category: categoryFilter })}`, { signal }),
       get('/proposals/categories', { signal }).catch(() => []),
+      get('/proposals/roadmap', { signal }).catch(() => null),
     ]);
   } catch (err) {
     if (isAbort(err)) return;
@@ -31,10 +36,11 @@ export default async function community({ root, query, signal, alive }) {
   if (!alive()) return;
 
   function render() {
+    const counts = roadmap?.counts || {};
     mount(root, html`<div class="page">
       <div class="page-head">
-        <div><h1>Comunitate</h1><p>Propune premiile pe care le vrei în magazin, votează ideile altora și vezi ce se mișcă în comunitate.</p></div>
-        <div class="row"><a class="btn btn-ghost btn-sm" href="/clasament">${icon('trophy')} Clasament</a><a class="btn btn-ghost btn-sm" href="/bresle">${icon('shield')} Bresle</a></div>
+        <div><h1>Comunitate</h1><p>Propune premiile pe care le vrei în magazin, votează ideile altora și urmărește statusul deciziilor de produs.</p></div>
+        <div class="row"><a class="btn btn-ghost btn-sm" href="/trasee">${icon('code')} Skilluri</a><a class="btn btn-ghost btn-sm" href="/clasament">${icon('trophy')} Clasament</a><a class="btn btn-ghost btn-sm" href="/bresle">${icon('shield')} Bresle</a></div>
       </div>
       ${stats ? html`<div class="kpis">
         <div class="kpi"><span class="kpi-label">Membri</span><span class="kpi-value">${num(stats.members)}</span><span class="kpi-sub">${num(stats.activeToday)} activi azi</span></div>
@@ -42,6 +48,33 @@ export default async function community({ root, query, signal, alive }) {
         <div class="kpi"><span class="kpi-label">Recenzii</span><span class="kpi-value">${num(stats.reviews)}</span><span class="kpi-sub">${stats.averageRating ? `notă medie ${fmtRating(stats.averageRating)} ★` : 'scrie prima recenzie'}</span></div>
         <div class="kpi"><span class="kpi-label">Tech Wordle azi</span><span class="kpi-value">${num(stats.wordleSolversToday)}</span><span class="kpi-sub">l-au ghicit</span></div>
       </div>` : ''}
+      ${roadmap ? html`<section class="card card-pad stack roadmap-card" aria-labelledby="rm-h">
+        <div class="row-between">
+          <div>
+            <h2 class="card-title" id="rm-h">🗺️ Roadmap public de premii & decizii</h2>
+            <p class="xsmall muted">Transparență totală asupra propunerilor comunității: de la idee votată la premiu activ în magazin.</p>
+          </div>
+          ${statusFilter !== 'ALL' || categoryFilter ? html`<button class="btn btn-ghost btn-sm" type="button" data-roadmap-reset>Toate propunerile</button>` : ''}
+        </div>
+        <div class="roadmap-stages" role="group" aria-label="Stadii decizii de produs">
+          <button type="button" class="roadmap-stage" data-status-filter="ALL" aria-pressed="${String(statusFilter === 'ALL')}">
+            <span class="xsmall muted uppercase strong">Toate</span>
+            <strong>${num((counts.PENDING || 0) + (counts.APPROVED || 0) + (counts.IMPLEMENTED || 0) + (counts.REJECTED || 0))}</strong>
+          </button>
+          <button type="button" class="roadmap-stage" data-status-filter="PENDING" aria-pressed="${String(statusFilter === 'PENDING')}">
+            <span class="xsmall muted uppercase strong">În analiză & vot</span>
+            <strong>${num(counts.PENDING || 0)}</strong>
+          </button>
+          <button type="button" class="roadmap-stage" data-status-filter="APPROVED" aria-pressed="${String(statusFilter === 'APPROVED')}">
+            <span class="xsmall muted uppercase strong">Aprobate · în lucru</span>
+            <strong>${num(counts.APPROVED || 0)}</strong>
+          </button>
+          <button type="button" class="roadmap-stage" data-status-filter="IMPLEMENTED" aria-pressed="${String(statusFilter === 'IMPLEMENTED')}">
+            <span class="xsmall muted uppercase strong">Livrate în magazin</span>
+            <strong>${num(counts.IMPLEMENTED || 0)}</strong>
+          </button>
+        </div>
+      </section>` : ''}
       <div class="cart-layout">
         <section class="stack" aria-labelledby="prop-h">
           <div class="row-between">
@@ -54,9 +87,13 @@ export default async function community({ root, query, signal, alive }) {
               ${isAuthed() ? html`<button class="btn btn-primary btn-sm" type="button" data-propose>${icon('plus')} Propune</button>` : ''}
             </div>
           </div>
+          ${categories?.length ? html`<div class="chips" role="group" aria-label="Categorii propuneri">
+            <button class="chip" type="button" data-prop-cat="" aria-pressed="${String(!categoryFilter)}">Toate categoriile</button>
+            ${join(categories, (c) => html`<button class="chip" type="button" data-prop-cat="${c}" aria-pressed="${String(categoryFilter === c)}">${c}</button>`)}
+          </div>` : ''}
           ${!isAuthed() ? loginPrompt('Intră în cont ca să votezi și să propui premii (+15 AP pe propunere, +5 AP pe vot).') : ''}
           ${proposals.length ? html`<div class="stack">${join(proposals, proposal)}</div>`
-            : emptyState({ icon: '💡', title: 'Nicio propunere încă', text: 'Ce premiu ți-ar plăcea în magazin? Fii primul care propune!' })}
+            : emptyState({ icon: '💡', title: statusFilter !== 'ALL' || categoryFilter ? 'Nicio propunere pe acest filtru' : 'Nicio propunere încă', text: statusFilter !== 'ALL' || categoryFilter ? 'Schimbă stadiul din roadmap sau categoria selectată.' : 'Ce premiu ți-ar plăcea în magazin? Fii primul care propune!' })}
         </section>
         <aside class="card card-pad summary-sticky" aria-labelledby="feed-h">
           <h2 class="card-title" id="feed-h">${icon('sparkles')} Activitate recentă</h2>
@@ -83,7 +120,15 @@ export default async function community({ root, query, signal, alive }) {
   }
 
   async function reload() {
-    proposals = await get(`/proposals?sort=${sort}`, { signal });
+    setQuery({
+      sort: sort === 'top' ? '' : sort,
+      status: statusFilter === 'ALL' ? '' : statusFilter,
+      cat: categoryFilter || '',
+    });
+    [proposals, roadmap] = await Promise.all([
+      get(`/proposals${qstr({ sort, status: statusFilter === 'ALL' ? '' : statusFilter, category: categoryFilter })}`, { signal }),
+      get('/proposals/roadmap', { signal }).catch(() => roadmap),
+    ]);
     if (alive()) render();
   }
 
@@ -91,7 +136,19 @@ export default async function community({ root, query, signal, alive }) {
   const offs = [
     on(root, 'click', '[data-sort]', async (e, b) => {
       sort = b.dataset.sort;
-      setQuery({ sort: sort === 'top' ? '' : sort });
+      try { await reload(); } catch (err) { handleError(err); }
+    }),
+    on(root, 'click', '[data-status-filter]', async (e, b) => {
+      statusFilter = b.dataset.statusFilter;
+      try { await reload(); } catch (err) { handleError(err); }
+    }),
+    on(root, 'click', '[data-prop-cat]', async (e, b) => {
+      categoryFilter = b.dataset.propCat;
+      try { await reload(); } catch (err) { handleError(err); }
+    }),
+    on(root, 'click', '[data-roadmap-reset]', async () => {
+      statusFilter = 'ALL';
+      categoryFilter = '';
       try { await reload(); } catch (err) { handleError(err); }
     }),
     on(root, 'click', '[data-vote]', (e, b) => busy(b, async () => {

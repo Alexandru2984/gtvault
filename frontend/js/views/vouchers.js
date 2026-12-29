@@ -30,6 +30,7 @@ export default function vouchers({ root, alive }) {
           <h2>${STATES[voucher.state] || voucher.state}</h2><strong>${voucher.rewardName}</strong>
           <span>${voucher.quantity} ${voucher.quantity === 1 ? 'bucată' : 'bucăți'}</span>
           <span class="muted">Emis ${dateTime(voucher.issuedAt)}</span>
+          ${voucher.state === 'ACTIVE' && voucher.instructions ? html`<p class="small muted voucher-instructions">ℹ️ ${voucher.instructions}</p>` : ''}
         </article>`);
       } catch (error) {
         if (alive()) mount(result, html`<p class="callout is-danger">${error.message}</p>`);
