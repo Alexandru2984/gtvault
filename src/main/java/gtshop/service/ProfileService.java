@@ -26,16 +26,18 @@ public class ProfileService {
     private final BadgeService badges;
     private final ReviewService reviews;
     private final WordleService wordle;
+    private final SkillTrackService skills;
     private final JdbcTemplate jdbc;
     private final TimeService time;
 
     public ProfileService(UserRepository users, ProductReviewRepository reviewRepository, BadgeService badges,
-                          ReviewService reviews, WordleService wordle, JdbcTemplate jdbc, TimeService time) {
+                          ReviewService reviews, WordleService wordle, SkillTrackService skills, JdbcTemplate jdbc, TimeService time) {
         this.users = users;
         this.reviewRepository = reviewRepository;
         this.badges = badges;
         this.reviews = reviews;
         this.wordle = wordle;
+        this.skills = skills;
         this.jdbc = jdbc;
         this.time = time;
     }
@@ -75,6 +77,7 @@ public class ProfileService {
         r.put("reviewCount", reviewRepository.countByUserIdAndHiddenFalse(u.getId()));
         r.put("recentReviews", reviews.recentByUser(u.getId(), 3));
         r.put("wordle", wordle.publicStats(u.getId()));
+        r.put("skills", skills.publicSummary(u.getId()));
         r.put("seasons", jdbc.query("""
                 SELECT season_id, rank, xp FROM season_results WHERE user_id = ? AND rank <= 3
                 ORDER BY season_id DESC LIMIT 12

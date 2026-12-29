@@ -89,6 +89,10 @@ export default async function activities({ root, signal, alive }) {
         ${wheelCard()}
         ${crateCard()}
       </div>
+      <section class="grid-2">
+        <a class="card card-pad card-link stack stack-sm" href="/trasee"><span class="big-emoji">🧬</span><strong>Arborele de Skilluri</strong><span class="small muted">12 module progresive pe Java, Frontend, Python și DevOps, cu certificare de Arhitect și bonusuri în AP.</span></a>
+        <a class="card card-pad card-link stack stack-sm" href="/trasee#bughunter"><span class="big-emoji">🐞</span><strong>Code Bug Hunter</strong><span class="small muted">Identifică linia vulnerabilă din snippet-ul zilei și câștigă până la +${num(config.bugHunter?.fullReward || 120)} AP.</span></a>
+      </section>
       <section class="grid-3">
         <a class="card card-pad card-link stack stack-sm" href="/wordle"><span class="big-emoji">🔤</span><strong>Tech Wordle</strong><span class="small muted">Până la ${num(config.wordle?.rewards?.[0] || 150)} AP pe zi pentru cuvântul tech al zilei.</span></a>
         <a class="card card-pad card-link stack stack-sm" href="/comunitate"><span class="big-emoji">💡</span><strong>Propune și votează</strong><span class="small muted">+${config.community?.proposalReward} AP pe propunere, +${config.community?.voteReward} AP pe vot (max ${config.community?.maxRewardedVotesPerDay}/zi).</span></a>

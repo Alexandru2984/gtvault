@@ -90,6 +90,11 @@ public final class Economy {
     // ---------------------------------------------------------------- ghilde
     public static final int GUILD_SWITCH_COOLDOWN_DAYS = 7;
 
+    // ---------------------------------------------------------------- trasee de skill & Bug Hunter
+    public static final int SKILL_MODULES_PER_DAY = 3;
+    public static final int BUG_HUNTER_FULL_REWARD = 120;
+    public static final int BUG_HUNTER_PARTIAL_REWARD = 40;
+
     private Economy() {
     }
 
@@ -126,6 +131,8 @@ public final class Economy {
         cfg.put("reviews", Map.of("reward", REVIEW_REWARD, "maxRewardedPerDay", MAX_REWARDED_REVIEWS_PER_DAY,
                 "minLength", REVIEW_MIN_LENGTH, "maxLength", REVIEW_MAX_LENGTH));
         cfg.put("wordle", Map.of("length", WORDLE_LENGTH, "maxGuesses", WORDLE_MAX_GUESSES, "rewards", WORDLE_REWARDS));
+        cfg.put("skills", Map.of("maxRewardedModulesPerDay", SKILL_MODULES_PER_DAY));
+        cfg.put("bugHunter", Map.of("fullReward", BUG_HUNTER_FULL_REWARD, "partialReward", BUG_HUNTER_PARTIAL_REWARD));
         cfg.put("guilds", Map.of("switchCooldownDays", GUILD_SWITCH_COOLDOWN_DAYS));
         cfg.put("tiers", Tiers.ALL);
         return cfg;

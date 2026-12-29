@@ -34,6 +34,11 @@ public enum Badge {
     QUEST_LEGEND("Erou al misiunilor", "Ai finalizat 50 de misiuni.", "🛡️", Rarity.LEGENDARY, Metric.TX_COUNT, TxType.QUEST_REWARD, 50),
     CRITIC("Critic de încredere", "Ai scris prima recenzie verificată.", "⭐", Rarity.COMMON, Metric.TX_COUNT, TxType.REVIEW_REWARD, 1),
     WORDSMITH("Wordsmith", "Ai ghicit 5 cuvinte în Tech Wordle.", "🔤", Rarity.RARE, Metric.TX_COUNT, TxType.WORDLE_REWARD, 5),
+    SKILL_INITIATE("Inițiat în Skilluri", "Ai finalizat primul modul dintr-un traseu tehnic.", "🧬", Rarity.COMMON, Metric.TX_COUNT, TxType.SKILL_TRACK_REWARD, 1),
+    POLYGLOT_ARCHITECT("Arhitect Poliglot", "Ai finalizat 6 module din traseele tehnice.", "🏛️", Rarity.EPIC, Metric.TX_COUNT, TxType.SKILL_TRACK_REWARD, 6),
+    SKILL_GRANDMASTER("Maestru Complet", "Ai finalizat toate cele 12 module din Arborele de Skilluri.", "👑", Rarity.LEGENDARY, Metric.TX_COUNT, TxType.SKILL_TRACK_REWARD, 12),
+    BUG_HUNTER("Vânător de Bug-uri", "Ai câștigat puncte în Code Bug Hunter.", "🐞", Rarity.COMMON, Metric.TX_COUNT, TxType.BUG_HUNTER_REWARD, 1),
+    ZERO_DAY_DEFENDER("Zero-Day Defender", "Ai câștigat puncte în 10 provocări Code Bug Hunter.", "🛡️", Rarity.EPIC, Metric.TX_COUNT, TxType.BUG_HUNTER_REWARD, 10),
     /** Se obtine doar cumparand „Badge Hero” din magazin (fara recompensa in AP). */
     HERO("Hero", "Insigna exclusivă Hero, afișată pe profil.", "🦸", Rarity.LEGENDARY, Metric.EVENT, null, 1);
 

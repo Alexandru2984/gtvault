@@ -204,8 +204,8 @@ code, kbd, .mono { font-family: var(--mono); font-size: 0.92em; }
 .brand-mark { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
 .brand-name { display: flex; flex-direction: column; line-height: 1.05; font-size: 1.05rem; }
 .brand-name small { font-size: 0.75rem; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
-.mainnav { display: none; gap: 2px; margin-left: 8px; flex-shrink: 0; }
-.mainnav a { padding: 8px 9px; border-radius: 4px; color: var(--text-2); font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
+.mainnav { display: none; gap: 2px; margin-left: 6px; flex-shrink: 0; }
+.mainnav a { padding: 8px 7px; border-radius: 4px; color: var(--text-2); font-weight: 600; font-size: 0.91rem; white-space: nowrap; }
 .mainnav a:hover { background: var(--surface-2); text-decoration: none; color: var(--text); }
 .mainnav a[aria-current="page"] { background: transparent; color: var(--brand); box-shadow: inset 0 -2px var(--brand); }
 @media (min-width: 1024px) { .mainnav { display: flex; } }
@@ -570,8 +570,9 @@ dialog.modal.modal-lg { width: min(860px, calc(100vw - 24px)); }
   .hero { grid-template-columns: 1.12fr 1fr; gap: 40px; padding-top: 16px; }
   .community-strip { grid-template-columns: 1.12fr repeat(3, 1fr); gap: 32px; padding-block: 32px; margin-top: 28px; }
   .community-strip > div { border-left: 1px solid var(--border); padding-left: 28px; }
-  .discovery-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+  .discovery-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 }
+@media (min-width: 1100px) { .discovery-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; } }
 @media (min-width: 1100px) { .hero { gap: 72px; } .feature-art { min-height: 350px; } .feature-art img { height: 350px; } }
 @media (max-width: 359.98px) { .hero h1 { font-size: 2.5rem; } .hero-cta .btn { width: 100%; } }
 
@@ -1221,3 +1222,48 @@ a.feed-item:hover .feed-title { color: var(--brand); }
   .identity-product { align-self: stretch; display: grid; justify-items: start; gap: 6px; color: var(--muted); font-size: .8125rem; }
   .identity-product img { object-fit: contain; width: 240px; height: 220px; background: var(--surface-2); border-radius: 6px; }
 }
+
+/* ---------------------------------------------------------------- arbore de skilluri & Code Bug Hunter */
+.min-w-0 { min-width: 0; }
+.uppercase { text-transform: uppercase; letter-spacing: 0.05em; }
+.skill-tracks-grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .skill-tracks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.skill-track-card { --c: var(--brand); position: relative; overflow: hidden; border-top: 4px solid var(--c); }
+.skill-track-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 1.55rem; flex-shrink: 0; background: color-mix(in srgb, var(--c) 15%, var(--surface-2)); }
+.skill-nodes { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.skill-node { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); align-items: start; }
+.skill-node.is-done { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); background: color-mix(in srgb, var(--success-soft) 55%, var(--surface)); }
+.skill-node.is-open { border-color: color-mix(in srgb, var(--c) 45%, var(--border)); background: var(--surface); }
+.skill-node.is-locked { opacity: 0.72; }
+.skill-node-badge { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; background: var(--surface-3); color: var(--text-2); border: 2px solid var(--border-strong); }
+.skill-node.is-done .skill-node-badge { background: var(--success); border-color: var(--success); color: #fff; }
+.skill-node.is-open .skill-node-badge { background: color-mix(in srgb, var(--c) 16%, var(--surface)); border-color: var(--c); color: var(--text); }
+.skill-node-badge svg { width: 16px; height: 16px; }
+.skill-node-body { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 479.98px) {
+  .skill-node { grid-template-columns: minmax(0, 1fr); }
+  .skill-node-badge { width: 28px; height: 28px; font-size: 0.8rem; }
+}
+.bug-hunter-card { border-left: 4px solid var(--brand); }
+.code-viewer { display: grid; border-radius: var(--radius); border: 1px solid #2b313d; background: #12151c; color: #e6edf3; overflow: hidden; min-width: 0; }
+.code-line {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: start;
+  width: 100%; padding: 7px 12px 7px 0; border: 0; border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  background: transparent; color: #e6edf3; text-align: left; font-family: var(--mono); font-size: 0.84rem; line-height: 1.5;
+  transition: background 0.12s;
+}
+.code-line:last-child { border-bottom: 0; }
+.code-line:hover:not(:disabled) { background: rgb(115 148 255 / 0.14); }
+.code-line.is-selected { background: rgb(36 75 234 / 0.34); box-shadow: inset 3px 0 0 #7394ff; }
+.code-line.is-buggy { background: rgb(22 163 74 / 0.28); box-shadow: inset 4px 0 0 #4ade80; }
+.code-line.is-wrong { background: rgb(220 38 38 / 0.28); box-shadow: inset 4px 0 0 #f87171; }
+.code-line:disabled { cursor: default; opacity: 1; }
+.code-ln { text-align: right; color: #7d8799; user-select: none; font-variant-numeric: tabular-nums; padding-left: 6px; }
+.code-src { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; font-family: var(--mono); }
+.skill-matrix { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) { .skill-matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; } }
+.skill-matrix-row { --c: var(--brand); display: grid; gap: 6px; min-width: 0; }
+.skill-matrix-row .progress:not(.is-gold) > span { background: var(--c); }
+.skill-question-block { padding-top: 12px; border-top: 1px solid var(--border); }
+.skill-question-block:first-child { padding-top: 0; border-top: 0; }
+.skill-explanation { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }

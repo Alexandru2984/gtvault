@@ -20,6 +20,8 @@ public enum TxType {
     VOTE_REWARD(true, "🗳️", "Vot"),
     REVIEW_REWARD(true, "⭐", "Recenzie"),
     BADGE_REWARD(true, "🏅", "Insignă"),
+    SKILL_TRACK_REWARD(true, "🧬", "Traseu de skill"),
+    BUG_HUNTER_REWARD(true, "🐞", "Code Bug Hunter"),
     LUCKY_WHEEL_FEE(false, "🎡", "Rotire roată"),
     LUCKY_WHEEL_WIN(false, "🎡", "Câștig roată"),
     LOOT_CRATE_FEE(false, "🎁", "Deschidere cufăr"),

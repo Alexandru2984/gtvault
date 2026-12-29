@@ -36,6 +36,7 @@ route('/inregistrare', v('auth'), { guest: true });
 route('/recupereaza-cont', v('identity'));
 route('/confirma-email', v('identity'));
 route('/reseteaza-parola', v('identity'));
+route('/trasee', v('skills'));
 route('/activitati', v('activities'));
 route('/wordle', v('wordle'));
 route('/clasament', v('leaderboard'));
@@ -53,6 +54,7 @@ route('/404', v('notfound'));
 
 const NAV_MATCH = {
   '/magazin': ['/magazin', '/produs/'],
+  '/trasee': ['/trasee'],
   '/activitati': ['/activitati'],
   '/wordle': ['/wordle'],
   '/comunitate': ['/comunitate', '/membru/'],
@@ -159,6 +161,7 @@ function renderUserMenu() {
     <div class="menu-head">${avatar(u.avatar, u.name)}<div class="grow"><div class="strong ellipsis">${u.name}</div><div class="xsmall muted ellipsis">${u.email}</div></div></div>
     <div class="menu-sep"></div>
     <a href="/profil">${icon('user')} Profilul meu</a>
+    <a href="/trasee">${icon('code')} Arbore de skilluri</a>
     <a href="/comenzi">${icon('package')} Comenzile mele</a>
     <a href="/favorite">${icon('heart')} Favorite</a>
     <a href="/istoric">${icon('history')} Istoric puncte</a>

@@ -8,7 +8,7 @@ import java.util.List;
  */
 public final class QuestCatalog {
 
-    public enum Action { DAILY_LOGIN, SOLVE_QUIZ, CORRECT_QUIZ, SPIN_WHEEL, OPEN_CRATE, FORTUNE, VOTE_PROPOSAL, SEND_GIFT, PLACE_ORDER, WRITE_REVIEW, PLAY_WORDLE }
+    public enum Action { DAILY_LOGIN, SOLVE_QUIZ, CORRECT_QUIZ, SPIN_WHEEL, OPEN_CRATE, FORTUNE, VOTE_PROPOSAL, SEND_GIFT, PLACE_ORDER, WRITE_REVIEW, PLAY_WORDLE, HUNT_BUG }
 
     public record QuestDef(Action action, String title, String description, int reward, int target) {}
 
@@ -25,7 +25,8 @@ public final class QuestCatalog {
             new QuestDef(Action.VOTE_PROPOSAL, "🗳️ Vocea comunității", "Votează o propunere de recompensă.", 25, 1),
             new QuestDef(Action.SEND_GIFT, "💝 Gest frumos", "Trimite un cadou în AP unui prieten.", 30, 1),
             new QuestDef(Action.CORRECT_QUIZ, "🎯 Răspuns perfect", "Răspunde corect la quiz-ul zilei.", 50, 1),
-            new QuestDef(Action.PLAY_WORDLE, "🔤 Cuvântul zilei", "Termină o rundă de Tech Wordle.", 30, 1));
+            new QuestDef(Action.PLAY_WORDLE, "🔤 Cuvântul zilei", "Termină o rundă de Tech Wordle.", 30, 1),
+            new QuestDef(Action.HUNT_BUG, "🐞 Ochi de vultur", "Trimite o analiză în Code Bug Hunter.", 35, 1));
 
     /** Din acest bazin se aleg saptamanal 3 misiuni. */
     public static final List<QuestDef> WEEKLY_POOL = List.of(

@@ -80,6 +80,7 @@ public class SecurityConfig {
                         "/api/community/**",
                         "/api/users/*",
                         "/api/proposals", "/api/proposals/categories",
+                        "/api/skills", "/api/skills/modules/*", "/api/skills/bug-hunter",
                         "/api/meta/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

@@ -19,22 +19,24 @@ export default async function home({ root, signal, alive }) {
   </div>`);
 
   const opts = { signal };
-  const [deals, catalog, feed, status, wordle, quests] = await Promise.all([
+  const [deals, catalog, feed, status, wordle, quests, bugHunter] = await Promise.all([
     safe(get('/flash-deals', opts)),
     safe(get('/rewards?sort=featured', opts)),
     safe(get('/community/activity?limit=8', opts)),
     authed ? safe(get('/gamification/status', opts)) : null,
     safe(get('/games/wordle', opts)),
     authed ? safe(get('/quests', opts)) : null,
+    safe(get('/skills/bug-hunter', opts)),
   ]);
   if (!alive()) return;
 
   const products = (catalog?.rewards || []).slice(0, 8);
   mount(root, html`<div class="page home-page">
-    ${authed && status ? dashboard(status, wordle, quests) : hero(products)}
+    ${authed && status ? dashboard(status, wordle, quests, bugHunter) : hero(products)}
 
     ${!authed ? html`<nav class="discovery-nav" aria-label="Explorează RewardHub">
       <a href="/magazin">${icon('bag')}<span>Magazinul de premii<small>De la primul sticker la mentorat 1:1</small></span></a>
+      <a href="/trasee">${icon('code')}<span>Arbore de skilluri<small>Trasee Java, Web, Python, DevOps & Bug Hunter</small></span></a>
       <a href="/activitati">${icon('play')}<span>O provocare pe zi<small>Quiz, misiuni și puncte de activitate</small></span></a>
       <a href="/bresle">${icon('users')}<span>Găsește-ți oamenii<small>Java, Python, JavaScript sau DevOps</small></span></a>
     </nav>` : ''}
@@ -119,7 +121,7 @@ function hero(products) {
   </div>`;
 }
 
-function dashboard(s, wordle, quests) {
+function dashboard(s, wordle, quests, bugHunter) {
   const u = state.user || {};
   const t = s.tier || {};
   const todos = [
@@ -130,6 +132,7 @@ function dashboard(s, wordle, quests) {
       href: null,
     },
     { done: !s.canPlayQuiz, icon: 'message', title: 'Quiz-ul tehnic al zilei', meta: s.canPlayQuiz ? 'Un răspuns corect = AP' : 'Rezolvat azi', href: '/activitati#quiz' },
+    { done: Boolean(bugHunter?.alreadyPlayed), icon: 'bug', title: 'Code Bug Hunter', meta: bugHunter?.alreadyPlayed ? 'Analizat azi' : `Găsește linia cu bug · până la +${num(bugHunter?.fullReward || 120)} AP`, href: '/trasee#bughunter' },
     { done: wordle?.status && wordle.status !== 'PLAYING', icon: 'grid', title: 'Tech Wordle', meta: wordle?.status === 'WON' ? 'Ghicit!' : wordle?.status === 'LOST' ? 'Mâine e o nouă șansă' : `${wordle?.guessesLeft ?? 6} încercări rămase`, href: '/wordle' },
     { done: !s.freeSpinAvailable, icon: 'refresh', title: 'Rotirea gratuită a roții', meta: s.freeSpinAvailable ? 'Gratuit o dată pe zi' : 'Folosită azi', href: '/activitati#roata' },
     { done: !s.canOpenFortune, icon: 'gift', title: 'Răvașul zilei', meta: s.canOpenFortune ? 'Un sfat tech + AP' : 'Deschis azi', href: '/activitati#ravas' },

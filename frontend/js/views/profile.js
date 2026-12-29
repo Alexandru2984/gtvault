@@ -11,6 +11,7 @@ import { toggleTheme, currentTheme } from '../theme-toggle.js';
 import { passwordProblem } from './auth.js';
 import { sessionSettings } from '../session-settings.js';
 import { twoFactorSettings } from '../two-factor-settings.js';
+import { skillMatrixCard } from './skills.js';
 
 const TABS = {
   general: 'General',
@@ -108,15 +109,22 @@ export default async function profile({ root, query, signal, alive }) {
 const TAB_VIEWS = { general, insigne, recenzii, invita, cadou, setari };
 
 async function general({ body, stats, signal, alive }) {
-  const [badges, guild] = await Promise.all([
+  const [badges, guild, skillsData] = await Promise.all([
     get('/gamification/badges', { signal }).catch(() => null),
     get('/guilds/me', { signal }).catch(() => null),
+    get('/skills', { signal }).catch(() => null),
   ]);
   if (!alive()) return;
   const t = stats.tier || {};
   const recent = (badges?.badges || []).filter((b) => b.unlocked).sort((a, b) => Date.parse(b.unlockedAt) - Date.parse(a.unlockedAt)).slice(0, 6);
   const near = (badges?.badges || []).filter((b) => !b.unlocked && b.target > 1 && b.progress > 0).sort((a, b) => b.progress / b.target - a.progress / a.target).slice(0, 3);
+  const matrix = skillsData ? {
+    completedModules: skillsData.summary?.completedModules || 0,
+    totalModules: skillsData.summary?.totalModules || 12,
+    tracks: skillsData.tracks || [],
+  } : null;
   mount(body, html`<div class="grid-2">
+    ${matrix ? html`<div class="span-2">${skillMatrixCard(matrix, { editable: true })}</div>` : ''}
     <section class="card card-pad tier-card" aria-labelledby="tier-h">
       <div class="row"><span class="tier-icon" aria-hidden="true">${t.icon}</span><div><h2 id="tier-h" class="card-title">Nivel ${t.level}: ${t.title}</h2><span class="small muted">${num(t.currentXp)} XP</span></div></div>
       ${t.nextTier ? html`${progress(t.progressPercent || 0, '', 'Progres nivel')}<span class="small muted">Încă ${num(t.xpToNext)} XP până la ${t.nextTier}</span>` : html`<span class="tag tag-gold">Nivel maxim atins</span>`}

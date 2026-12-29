@@ -1,0 +1,682 @@
+[
+  {
+    "id": "JAVA_BACKEND",
+    "title": "Java & Arhitectură Backend",
+    "subtitle": "JVM modern, concurență sigură, Spring Security și tranzacții PostgreSQL.",
+    "icon": "☕",
+    "color": "#f97316",
+    "guildId": "JAVA_KNIGHTS",
+    "trackBonus": 125,
+    "modules": [
+      {
+        "id": "java-jvm-core",
+        "tier": 1,
+        "tierLabel": "Inițiat",
+        "title": "Fundamente JVM, Imutabilitate & Tipuri",
+        "summary": "Evită capcanele de overflow numeric, egalitatea referințelor și structurile mutabile partajate.",
+        "topics": ["Records", "Overflow", "Collections"],
+        "rewardPoints": 75,
+        "passScore": 2,
+        "takeaways": [
+          "Înmulțirea a doi int în Java rămâne pe 32 de biți înainte de conversia la long: convertește primul operand cu (long) a * b.",
+          "Record-urile și List.copyOf() previn modificarea accidentală a stării partajate între thread-uri.",
+          "Folosește Locale.ROOT pentru toLowerCase()/toUpperCase() pe identificatori tehnici (evită problema lui 'i' în turcă)."
+        ],
+        "questions": [
+          {
+            "id": "jv-1",
+            "question": "Ce valoare are expresia Java `long offset = page * size;` când `page = 100_000_000` și `size = 25` (ambii `int`)?",
+            "options": [
+              "O valoare negativă, deoarece înmulțirea se execută pe 32 de biți cu overflow înainte de lărgirea la `long`",
+              "Exact `2_500_000_000L`, deoarece variabila destinație este declarată `long`",
+              "Aruncă automat `ArithmeticException` la runtime",
+              "Este trunchiată la `Integer.MAX_VALUE` de compilatorul javac"
+            ],
+            "answer": 0,
+            "explanation": "În Java, tipul operației `page * size` depinde doar de operanzi (`int * int = int`), producând overflow negativ înainte de atribuirea în `long`. Corect este `(long) page * size` sau `Math.multiplyExact`."
+          },
+          {
+            "id": "jv-2",
+            "question": "De ce se recomandă `code.toUpperCase(Locale.ROOT)` pentru normalizarea codurilor interne sau tokenurilor?",
+            "options": [
+              "În anumite locale (ex. `tr_TR`), `'i'.toUpperCase()` devine `'İ'` cu punct, rupând potrivirea codurilor ASCII",
+              "`Locale.ROOT` este singura variantă thread-safe din `java.lang.String`",
+              "Fără `Locale.ROOT`, metoda aruncă excepție pe caracterele UTF-8",
+              "Reduce consumul de memorie prin internarea automată a stringului"
+            ],
+            "answer": 0,
+            "explanation": "`String.toUpperCase()` fără argument folosește locale-ul implicit al JVM-ului. În locale-ul turcesc, `'i'` devine `'İ'` (U+0130), ceea ce poate ocoli validări sau rupe căutarea după chei."
+          },
+          {
+            "id": "jv-3",
+            "question": "Ce garantează un `record` Java pentru un câmp de tip `List<String>` primit în constructor?",
+            "options": [
+              "Doar că referința câmpului este `final`; lista trebuie copiată defensiv cu `List.copyOf(...)` în constructorul compact",
+              "Transformă automat orice `ArrayList` primit într-o listă profund imutabilă",
+              "Clonează lista la fiecare apel al metodei accesor",
+              "Sincronizează automat toate citirile și scrierile asupra listei"
+            ],
+            "answer": 0,
+            "explanation": "Un `record` face câmpurile `final` (imutabilitate superficială). Dacă apelantul păstrează referința la un `ArrayList` mutabil, îl poate modifica ulterior dacă nu folosești `List.copyOf()` în constructorul compact."
+          }
+        ]
+      },
+      {
+        "id": "java-spring-security",
+        "tier": 2,
+        "tierLabel": "Practicant",
+        "title": "Spring Security, Sesiuni & Controlul Accesului",
+        "summary": "Construiește autentificare revocabilă, protecție CSRF pentru cookie-uri și autorizare verificată pe server.",
+        "topics": ["CSRF", "HttpOnly", "RBAC"],
+        "rewardPoints": 100,
+        "passScore": 2,
+        "takeaways": [
+          "Cookie-urile cu prefix `__Host-` impun `Secure`, `Path=/` și absența atributului `Domain`, prevenind suprascrierea din subdomenii.",
+          "Protecția CSRF este necesară și pe endpoint-ul de login bazat pe cookie, pentru a preveni Login CSRF.",
+          "Compararea secretelor și a codurilor TOTP/HMAC trebuie făcută în timp constant cu `MessageDigest.isEqual`."
+        ],
+        "questions": [
+          {
+            "id": "jv-4",
+            "question": "Ce condiții obligatorii impune browserul pentru acceptarea unui cookie cu prefixul `__Host-`?",
+            "options": [
+              "Atributul `Secure`, `Path=/`, conexiune HTTPS și absența completă a atributului `Domain`",
+              "Doar atributele `HttpOnly` și `SameSite=Strict`",
+              "Semnarea criptografică a valorii cookie-ului de către server",
+              "Setarea explicită `Domain=shop.exemplu.ro` și `Max-Age` sub 24 de ore"
+            ],
+            "answer": 0,
+            "explanation": "Prefixul `__Host-` garantează că un subdomeniu vecin compromis nu poate injecta sau suprascrie cookie-ul, deoarece browserul îl respinge dacă are atribut `Domain`, dacă `Path` nu este `/` sau dacă lipsește `Secure`."
+          },
+          {
+            "id": "jv-5",
+            "question": "De ce se verifică un hash BCrypt fictiv (`dummyHash`) atunci când emailul introdus la login nu există în baza de date?",
+            "options": [
+              "Pentru a uniformiza timpul de răspuns și a preveni enumerarea conturilor existente prin analiză temporală",
+              "Pentru că `PasswordEncoder` din Spring Security nu acceptă valori `null`",
+              "Pentru a preîncălzi JIT-ul JVM înainte de următoarea autentificare validă",
+              "Pentru a invalida cache-ul Hibernate de nivel 1"
+            ],
+            "answer": 0,
+            "explanation": "BCrypt consumă intenționat zeci de milisecunde CPU. Dacă pentru emailurile inexistente serverul ar răspunde în <1 ms, un atacator ar putea distinge conturile reale după latență."
+          },
+          {
+            "id": "jv-6",
+            "question": "Cum previi escaladarea privilegiilor după ce rolul `ADMIN` al unui utilizator este retras în baza de date, dacă aplicația folosește JWT?",
+            "options": [
+              "Recitești utilizatorul, rolul curent, starea `banned` și registrul de sesiuni din baza de date la fiecare cerere",
+              "Stochezi rolul în payload-ul JWT și reduci expirarea de la 30 la 7 zile",
+              "Ascunzi rutele `/admin` în routerul JavaScript și golești `localStorage`",
+              "Adaugi atributul `SameSite=Strict` pe cookie-ul sesiunii"
+            ],
+            "answer": 0,
+            "explanation": "Un claim de rol păstrat exclusiv într-un JWT stateless ar rămâne activ până la expirare. Verificarea utilizatorului și a sesiunii în DB la fiecare cerere face revocarea rolului sau suspendarea contului imediată."
+          }
+        ]
+      },
+      {
+        "id": "java-postgres-concurrency",
+        "tier": 3,
+        "tierLabel": "Arhitect",
+        "title": "Tranzacții PostgreSQL, Blocări & Anti-Deadlock",
+        "summary": "Elimină race conditions financiare (double-spend), deadlock-uri la transferuri și epuizarea conexiunilor.",
+        "topics": ["FOR UPDATE", "Deadlocks", "Idempotency"],
+        "rewardPoints": 150,
+        "passScore": 3,
+        "takeaways": [
+          "La transferuri între două conturi, blochează rândurile întotdeauna în aceeași ordine deterministă (după ID) pentru a face deadlock-ul imposibil.",
+          "După `SELECT ... FOR UPDATE` într-un context JPA cu entitatea deja încărcată, apelează `entityManager.refresh(entity)` pentru a nu folosi snapshot-ul vechi din L1 cache.",
+          "Setează `lock_timeout`, `statement_timeout` și `idle_in_transaction_session_timeout` pe conexiunile pool-ului."
+        ],
+        "questions": [
+          {
+            "id": "jv-7",
+            "question": "Utilizatorul A îi trimite puncte lui B în același timp în care B îi trimite puncte lui A. Cum previi garantat un deadlock PostgreSQL?",
+            "options": [
+              "Achiziționezi `SELECT ... FOR UPDATE` pe cele două conturi în ordine lexicografică fixă a ID-urilor (`min(A,B)` apoi `max(A,B)`)",
+              "Folosești `synchronized` pe o instanță locală creată în fiecare cerere",
+              "Execuți debitarea și creditarea în două tranzacții `@Transactional(propagation = REQUIRES_NEW)` separate",
+              "Citești soldurile înainte de tranzacție și salvezi cu `saveAndFlush`"
+            ],
+            "answer": 0,
+            "explanation": "Deadlock-ul apare prin așteptare circulară (T1 ține A și așteaptă B, T2 ține B și așteaptă A). Impunând aceeași ordine globală de blocare pentru toate tranzacțiile, ciclul devine matematic imposibil."
+          },
+          {
+            "id": "jv-8",
+            "question": "De ce este necesar `entityManager.refresh(user)` după `findByIdForUpdate(id)` dacă entitatea fusese deja citită în aceeași sesiune Hibernate?",
+            "options": [
+              "Cache-ul de nivel 1 (Persistence Context) poate returna instanța deja încărcată anterior, cu soldul de dinaintea obținerii lock-ului",
+              "Fără `refresh`, PostgreSQL eliberează automat lock-ul `FOR UPDATE` după interogare",
+              "Hibernate nu poate salva modificări pe o entitate obținută printr-un query JPQL cu `@Lock`",
+              "`refresh` comite imediat tranzacția curentă în baza de date"
+            ],
+            "answer": 0,
+            "explanation": "Identity map-ul JPA păstrează prima versiune citită a entității în tranzacție. Dacă o altă tranzacție a modificat și comis rândul cât timp așteptai lock-ul, fără `refresh()` ai suprascrie noul sold cu valoarea veche din memorie."
+          },
+          {
+            "id": "jv-9",
+            "question": "De ce fan-out-ul de notificări non-critice (ex. alerte wishlist) se execută în `@TransactionalEventListener(phase = AFTER_COMMIT)`?",
+            "options": [
+              "Pentru a nu ține produsele blocate pe durata inserărilor în masă și pentru a nu trimite alerte dacă tranzacția principală face rollback",
+              "Deoarece PostgreSQL nu permite `INSERT` în două tabele diferite în aceeași tranzacție",
+              "Pentru a ocoli constrângerile de cheie străină (`FOREIGN KEY`)",
+              "Pentru că `JdbcTemplate` funcționează doar în afara tranzacțiilor Spring"
+            ],
+            "answer": 0,
+            "explanation": "Rularea după commit eliberează imediat lock-urile pe inventar/catalog și garantează că membrii primesc notificări numai pentru modificări de stoc sau oferte efectiv confirmate în baza de date."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "WEB_FRONTEND",
+    "title": "Frontend Modern & Web Platform",
+    "subtitle": "ES Modules native, arhitectură CSS responsive, accesibilitate ARIA și CSP strict.",
+    "icon": "⚡",
+    "color": "#a855f7",
+    "guildId": "FRONTEND_NINJAS",
+    "trackBonus": 125,
+    "modules": [
+      {
+        "id": "fe-esm-async",
+        "tier": 1,
+        "tierLabel": "Inițiat",
+        "title": "ES Modules, AbortController & Concurență în UI",
+        "summary": "Anulează cererile depășite la navigare sau schimbarea contului și evită race conditions între taburi.",
+        "topics": ["AbortController", "Web Locks", "BroadcastChannel"],
+        "rewardPoints": 75,
+        "passScore": 2,
+        "takeaways": [
+          "Fiecare navigare în router trebuie să aibă propriul `AbortController` și verificare de generație/sesiune înainte de mutarea DOM-ului.",
+          "Un răspuns întârziat din sesiunea anterioară nu are voie să randeze date private după logout sau schimbarea contului.",
+          "Nu reîncerca automat cererile HTTP non-idempotente (POST fără Idempotency-Key) la timeout de rețea."
+        ],
+        "questions": [
+          {
+            "id": "fe-1",
+            "question": "Utilizatorul deschide pagina comenzilor, apoi se deconectează rapid înainte ca `fetch('/api/orders')` să răspundă. Cum previi afișarea comenzilor după logout?",
+            "options": [
+              "Anulezi `AbortController`-ul rutei la navigare și verifici că `state.sessionId` este neschimbat atât înainte, cât și după `await fetch(...)`",
+              "Adaugi un `setTimeout` de 500 ms înainte de fiecare redirecționare la logout",
+              "Ascunzi containerul `#main` cu `opacity: 0` timp de o secundă",
+              "Folosești `cache: 'force-cache'` pe cererile autentificate"
+            ],
+            "answer": 0,
+            "explanation": "Legarea fiecărei randări de un `AbortSignal` și de `sessionId`-ul activ garantează că un răspuns aflat deja pe fir este ignorat dacă ruta sau identitatea s-a schimbat între timp."
+          },
+          {
+            "id": "fe-2",
+            "question": "De ce clientul HTTP NU trebuie să reîncerce automat o cerere `POST` obișnuită atunci când primește timeout de rețea?",
+            "options": [
+              "Serverul poate fi procesat și comis deja operația, iar retrimiterea fără `Idempotency-Key` ar putea dubla acțiunea",
+              "Specificația Fetch interzice apelarea `fetch()` de două ori pe același URL",
+              "Browserul șterge automat cookie-ul `HttpOnly` la orice timeout",
+              "Cererile `POST` nu pot folosi `AbortSignal.timeout()`"
+            ],
+            "answer": 0,
+            "explanation": "Un timeout la client înseamnă că rezultatul este necunoscut, nu că serverul a anulat operația. Doar operațiile protejate explicit cu aceeași cheie `Idempotency-Key` pot fi reluate fără risc de dublare."
+          },
+          {
+            "id": "fe-3",
+            "question": "Ce rol are `navigator.locks.request('rewardhub-session', action)` într-o aplicație cu mai multe taburi deschise?",
+            "options": [
+              "Serializează mutațiile și tranzițiile de sesiune între taburile aceleiași origini, prevenind suprapunerea tokenurilor CSRF/sesiune",
+              "Criptează datele din `localStorage` cu cheia hardware a browserului",
+              "Blochează execuția extensiilor de browser în pagina curentă",
+              "Menține conexiunea TCP HTTP/1.1 deschisă permanent"
+            ],
+            "answer": 0,
+            "explanation": "Deoarece cookie-urile `HttpOnly` sunt partajate de toate taburile aceleiași origini, Web Locks API coordonează scrierile concurente și reîmprospătarea sesiunii fără curse între taburi."
+          }
+        ]
+      },
+      {
+        "id": "fe-css-a11y",
+        "tier": 2,
+        "tierLabel": "Practicant",
+        "title": "Design Responsive 320px+ & Accesibilitate ARIA",
+        "summary": "Elimină overflow-ul orizontal pe ecrane mici și păstrează sincronizarea între stiluri și cititoarele de ecran.",
+        "topics": ["CSS Grid", "ARIA", "Mobile-First"],
+        "rewardPoints": 100,
+        "passScore": 2,
+        "takeaways": [
+          "În CSS Grid și Flexbox, `min-width: 0` pe copii permite trunchierea/împachetarea textului fără a lărgi pagina peste 320 px.",
+          "Atributele `aria-pressed` și `aria-selected` cer stringurile explicite `\"true\"` sau `\"false\"`, nu valori booleene omise din template.",
+          "Pe iOS Safari, un `font-size` de minimum `16px` pe `<input>` previne zoom-ul forțat la focalizare."
+        ],
+        "questions": [
+          {
+            "id": "fe-4",
+            "question": "Un URL lung sau un cod de voucher într-o coloană `1fr` de CSS Grid provoacă scroll orizontal la 320 px lățime. Care este cauza și remedierea?",
+            "options": [
+              "Elementele Grid au implicit `min-width: auto`; adaugi `min-width: 0` pe containerul copil și `overflow-wrap: anywhere` pe text",
+              "CSS Grid nu funcționează sub 375 px; trebuie înlocuit cu `<table>`",
+              "Adaugi `width: 100vw` pe `<body>`",
+              "Setezi `white-space: nowrap` pe toate coloanele grilei"
+            ],
+            "answer": 0,
+            "explanation": "Valoarea implicită `min-width: auto` împiedică micșorarea unui item Grid sub dimensiunea conținutului său nespart. `min-width: 0` (sau `minmax(0, 1fr)`) împreună cu `overflow-wrap: anywhere` rezolvă complet overflow-ul."
+          },
+          {
+            "id": "fe-5",
+            "question": "Ce se întâmplă într-un motor de template care ignoră valorile booleene (`false -> ''`) dacă scrii `aria-pressed=\"${isSelected}\"`?",
+            "options": [
+              "Atributul devine `aria-pressed=\"\"` (invalid ARIA), rupând atât cititoarele de ecran, cât și selectorii CSS `[aria-pressed=\"true\"]`",
+              "Browserul convertește automat atributul gol în `aria-pressed=\"false\"`",
+              "Aruncă `SyntaxError` la parsarea HTML-ului",
+              "Butonul devine automat `disabled`"
+            ],
+            "answer": 0,
+            "explanation": "În ARIA, `aria-pressed` este un atribut cu valori token (`\"true\"`, `\"false\"`, `\"mixed\"`), nu un atribut boolean HTML precum `disabled`. Conversia explicită `String(Boolean(isSelected))` păstrează starea validă."
+          },
+          {
+            "id": "fe-6",
+            "question": "Cum respecți preferința utilizatorilor sensibili la animații fără a bloca tranzițiile funcționale (ex. oprirea roții norocului)?",
+            "options": [
+              "Verifici `@media (prefers-reduced-motion: reduce)` în CSS și `matchMedia` în JS pentru a scurta/elimina animațiile decorative și efectele de confetti",
+              "Elimini toate tranzițiile CSS pentru toți utilizatorii",
+              "Dezactivezi JavaScript-ul pe dispozitivele mobile",
+              "Rulezi animațiile doar în tema întunecată"
+            ],
+            "answer": 0,
+            "explanation": "Respectarea `prefers-reduced-motion: reduce` în CSS și în cronometrele JS păstrează feedback-ul funcțional instantaneu fără mișcări bruște sau efecte vestibulare nedorite."
+          }
+        ]
+      },
+      {
+        "id": "fe-security-csp",
+        "tier": 3,
+        "tierLabel": "Arhitect",
+        "title": "Securitate DOM, Escapare & CSP fără `unsafe-inline`",
+        "summary": "Previne XSS-ul DOM, redirecționările deschise și injecțiile CSS sub o politică Content-Security-Policy strictă.",
+        "topics": ["XSS", "CSP", "URL Parsing"],
+        "rewardPoints": 150,
+        "passScore": 3,
+        "takeaways": [
+          "Sub `style-src 'self'` fără `'unsafe-inline'`, atributele `style=\"...\"` din HTML sunt blocate; valorile dinamice sigure se aplică validat prin `element.style.setProperty('--var', val)`.",
+          "Escaparea HTML în text nu este suficientă pentru atributul `href`: URL-urile precum `javascript:...` sau `//evil.test` trebuie validate prin parserul `new URL(val, location.origin)`.",
+          "La inserarea JSON-LD într-un `<script type=\"application/ld+json\">`, caracterul `<` trebuie înlocuit cu `\\u003c` ca un text `</script>` să nu închidă tagul."
+        ],
+        "questions": [
+          {
+            "id": "fe-7",
+            "question": "De ce o valoare `href=\"${esc(userUrl)}\"` rămâne vulnerabilă la XSS chiar dacă `esc()` înlocuiește `&`, `<`, `>`, `\"` și `'`?",
+            "options": [
+              "Un payload `javascript:alert(document.domain)` nu conține niciunul dintre acele caractere și se execută la click pe link",
+              "`esc()` nu escapează literele mari din protocolul `HTTPS`",
+              "Browserul decodează entitățile HTML înainte de parsarea tagului `<a>` și execută `onclick`",
+              "Atributul `href` ignoră ghilimelele duble în HTML5"
+            ],
+            "answer": 0,
+            "explanation": "Escaparea entităților HTML împiedică ieșirea din atribut, dar nu validează schema URL-ului. Pentru `href` și redirecționări interne trebuie verificată explicit originea/schema (`https:`, `http:` sau cale internă `/...` fără `//` și `\\`)."
+          },
+          {
+            "id": "fe-8",
+            "question": "De ce un token sensibil din linkul de email (`/reseteaza-parola#token=...`) trebuie citit în memorie și șters imediat cu `history.replaceState`?",
+            "options": [
+              "Pentru a nu rămâne vizibil în bara de adrese, în istoricul navigării sau la partajarea accidentală a URL-ului, iar fragmentul `#` nu este trimis la server în cererea HTTP GET",
+              "Deoarece fragmentele URL sunt trimise automat în headerul `Referer` către site-uri externe",
+              "Pentru că browserul șterge automat `window.location.hash` după 100 ms",
+              "Pentru a permite indexarea linkului de resetare în Google Search"
+            ],
+            "answer": 0,
+            "explanation": "Transmiterea în fragment (`#token=...`) evită logurile HTTP de acces la GET, iar mutarea imediată în memoria JS urmată de curățarea URL-ului elimină expunerea ulterioară în bară și în istoric."
+          },
+          {
+            "id": "fe-9",
+            "question": "La generarea unui bloc `<script type=\"application/ld+json\">`, de ce se aplică `.replace(/</g, '\\\\u003c')` peste rezultatul `JSON.stringify(schema)`?",
+            "options": [
+              "Parserul HTML închide elementul `<script>` la prima secvență literală `</script>`, chiar dacă aceasta se află în interiorul unui string JSON valid",
+              "Formatul JSON-LD interzice prin specificație orice caracter ASCII sub codul 64",
+              "`JSON.stringify` nu escapează ghilimelele duble din descrierea produselor",
+              "Fără `\\u003c`, motoarele de căutare ignoră proprietatea `@context`"
+            ],
+            "answer": 0,
+            "explanation": "Tokenizer-ul HTML nu parsează gramatica JSON din interiorul `<script>`: dacă un titlu sau o descriere ar conține `</script><script>...`, tagul s-ar închide prematur. `\\u003c` este 100% echivalent în JSON, dar inofensiv pentru parserul HTML."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PYTHON_DATA",
+    "title": "Python, Automatizări & AI Aplicat",
+    "subtitle": "Scripting sigur de producție, integritate criptografică, procesare de date și pipeline-uri reziliente.",
+    "icon": "🐍",
+    "color": "#3b82f6",
+    "guildId": "PYTHON_WIZARDS",
+    "trackBonus": 125,
+    "modules": [
+      {
+        "id": "py-internals",
+        "tier": 1,
+        "tierLabel": "Inițiat",
+        "title": "Capcane Python, Tipuri & Structuri de Date",
+        "summary": "Stăpânește argumentele implicite mutabile, complexitatea structurilor și gestionarea deterministă a resurselor.",
+        "topics": ["Mutability", "Context Managers", "Complexity"],
+        "rewardPoints": 75,
+        "passScore": 2,
+        "takeaways": [
+          "Nu folosi niciodată liste sau dicționare mutabile ca valori implicite în semnătura unei funcții (`def fn(items=None):`).",
+          "Căutarea apartenenței `x in s` este `O(1)` mediu într-un `set`/`dict`, față de `O(n)` într-o `list`.",
+          "Folosește `with` (context managers) și fișiere temporare scrise atomic (`os.replace`) pentru starea critică pe disc."
+        ],
+        "questions": [
+          {
+            "id": "py-1",
+            "question": "Ce efect are definiția `def add_tag(tag, tags=[]): tags.append(tag); return tags` apelată repetat fără al doilea argument?",
+            "options": [
+              "Aceeași listă este evaluată o singură dată la definirea funcției și acumulează elementele între toate apelurile ulterioare",
+              "Python creează o listă goală nouă la fiecare apel al funcției",
+              "Ridică `TypeError` la importul modulului",
+              "Lista este golită automat de garbage collector la ieșirea din funcție"
+            ],
+            "answer": 0,
+            "explanation": "Valorile implicite ale parametrilor în Python sunt evaluate o singură dată, la executarea instrucțiunii `def`. Idiomul corect este `tags=None` urmat de `if tags is None: tags = []`."
+          },
+          {
+            "id": "py-2",
+            "question": "Cum actualizezi atomic un fișier JSON de stare monitorizat de alt proces pe Linux din Python, fără ca cititorul să vadă vreodată un fișier trunchiat?",
+            "options": [
+              "Scrii complet într-un fișier temporar în același director, faci `flush()` + `os.fsync()`, apoi `os.replace(tmp, target)`",
+              "Deschizi direct fișierul țintă cu `open(target, 'w')` și apelezi `json.dump()`",
+              "Ștergi fișierul cu `os.remove(target)` înainte de a scrie noua versiune",
+              "Folosești modul `'a+'` urmat de `seek(0)`"
+            ],
+            "answer": 0,
+            "explanation": "`open(target, 'w')` trunchiază imediat fișierul la 0 octeți. Scrierea într-un fișier temporar pe același filesystem urmată de `os.replace()` (syscall-ul POSIX `rename`) înlocuiește intrarea atomic."
+          },
+          {
+            "id": "py-3",
+            "question": "De ce se folosește `hmac.compare_digest(a, b)` în loc de `a == b` la verificarea semnăturilor webhook sau a hashurilor?",
+            "options": [
+              "Rulează în timp constant față de conținutul octeților, prevenind deducerea semnăturii octet cu octet prin timing side-channel",
+              "Acceptă automat compararea directă între `str` Unicode și `bytes` fără codificare",
+              "Este de 10 ori mai rapid decât operatorul `==` pe șiruri scurte",
+              "Normalizează automat literele mari și mici din șirurile hexazecimale"
+            ],
+            "answer": 0,
+            "explanation": "Operatorul `==` se oprește la primul octet diferit. `hmac.compare_digest` parcurge toți octeții în timp constant atunci când lungimile coincid."
+          }
+        ]
+      },
+      {
+        "id": "py-automation-security",
+        "tier": 2,
+        "tierLabel": "Practicant",
+        "title": "Automatizări Reziliente, Subprocese & Arhive Sigure",
+        "summary": "Rulează procese externe fără command injection, validează arhive împotriva Zip/Tar Slip și impune timeout-uri.",
+        "topics": ["subprocess", "Tar Slip", "Timeouts"],
+        "rewardPoints": 100,
+        "passScore": 2,
+        "takeaways": [
+          "Apelează `subprocess.run([...], shell=False, check=True, timeout=...)` cu listă de argumente, niciodată cu string interpolat în `shell=True`.",
+          "Înainte de extragerea unei arhive `tar`/`zip`, respinge symlink-urile, hardlink-urile, device-urile, căile absolute și `..` (Tar Slip).",
+          "Nu pasa secrete în linia de comandă a proceselor (sunt vizibile în `/proc/<pid>/cmdline`); folosește pipe-uri, file descriptori sau `LoadCredential`."
+        ],
+        "questions": [
+          {
+            "id": "py-4",
+            "question": "De ce este periculos să pasezi o parolă sau o cheie de criptare ca argument CLI (`gpg --passphrase SECRET ...`) pe un server partajat?",
+            "options": [
+              "Argumentele procesului sunt vizibile în `/proc/<pid>/cmdline` și în `ps aux` pentru alți utilizatori/procese de pe sistem",
+              "Linux trunchiază argumentele liniei de comandă la 16 caractere",
+              "`subprocess.run` scrie automat toate argumentele în `/var/log/syslog`",
+              "Caracterele hexazecimale sunt modificate de kernel la `execve`"
+            ],
+            "answer": 0,
+            "explanation": "Argumentele `argv` pot fi citite din `/proc`. Cheile se transmit printr-un fișier cu permisiuni `0400` / systemd credentials (`--passphrase-file`) sau printr-un descriptor dedicat (`--passphrase-fd`)."
+          },
+          {
+            "id": "py-5",
+            "question": "Ce verifici obligatoriu pe fiecare `TarInfo` înainte de a extrage o arhivă de backup într-un director de verificare?",
+            "options": [
+              "Că intrarea este doar fișier/director normal (fără symlink/hardlink/device), fără cale absolută sau `..`, iar calea rezolvată rămâne strict sub directorul destinație",
+              "Doar ca extensia fișierului arhivei să fie `.tar.gz`",
+              "Doar ca dimensiunea arhivei comprimate să fie sub 100 MB",
+              "Că numele membrilor conține exclusiv litere mici ASCII"
+            ],
+            "answer": 0,
+            "explanation": "O arhivă alterată poate conține intrări precum `../../etc/cron.d/pwn` sau un symlink către `/` urmat de scriere prin acel symlink (Tar Slip), plus bombe de decompresie dacă dimensiunea extrasă nu este plafonată."
+          },
+          {
+            "id": "py-6",
+            "question": "Ce se întâmplă cu o cerere HTTP `urllib.request.urlopen(url)` sau `requests.get(url)` în Python dacă NU specifici explicit `timeout=...`?",
+            "options": [
+              "Poate rămâne blocată pe termen nedeterminat dacă serverul la distanță acceptă conexiunea TCP dar nu mai trimite octeți",
+              "Se oprește automat după timeout-ul implicit Python de 5 secunde",
+              "Ridică `ValueError` înainte de deschiderea socketului",
+              "Reîncearcă automat cererea de 3 ori la fiecare 10 secunde"
+            ],
+            "answer": 0,
+            "explanation": "În biblioteca standard Python și în `requests`, timeout-ul implicit este `None` (infinit). Orice client de producție sau healthcheck trebuie să impună un timeout explicit de conectare și citire."
+          }
+        ]
+      },
+      {
+        "id": "py-data-ai",
+        "tier": 3,
+        "tierLabel": "Arhitect",
+        "title": "Integritatea Datelor, Snapshot-uri & Securitate AI/LLM",
+        "summary": "Construiește verificări deterministe de snapshot SQL și protejează aplicațiile AI împotriva prompt injection.",
+        "topics": ["REPEATABLE READ", "Prompt Injection", "Evaluation"],
+        "rewardPoints": 150,
+        "passScore": 3,
+        "takeaways": [
+          "Pentru ca un dump `pg_dump` și amprentele SHA-256 calculate pe tabele să vadă exact aceleași date sub trafic concurent, ele trebuie să împartă același snapshot tranzacțional PostgreSQL (`pg_export_snapshot()`).",
+          "Prompt injection nu se rezolvă doar prin instrucțiuni în system prompt: textul extern este tratat ca date de neîncredere, iar acțiunile privilegiate cer autorizare deterministă în cod.",
+          "Ieșirile unui model LLM sunt tratate ca input nesigur (validate după schemă strictă și escapate înainte de randare sau execuție SQL)."
+        ],
+        "questions": [
+          {
+            "id": "py-7",
+            "question": "Cum calculezi amprentele SHA-256 ale rândurilor unei baze PostgreSQL active astfel încât să corespundă 100% cu `pg_dump` chiar dacă aplicația scrie în paralel?",
+            "options": [
+              "Deschizi o tranzacție `REPEATABLE READ READ ONLY`, exporți snapshot-ul cu `pg_export_snapshot()` și pasezi `--snapshot` către `pg_dump`",
+              "Rulezi `pg_dump` mai întâi și apoi calculezi `SELECT count(*)` într-o conexiune nouă",
+              "Folosești nivelul de izolare `READ UNCOMMITTED` pe ambele conexiuni",
+              "Dezactivezi temporar cheile primare pe durata backupului"
+            ],
+            "answer": 0,
+            "explanation": "Fără un snapshot MVCC partajat, orice `INSERT`/`UPDATE` comis între calculul amprentelor și pornirea `pg_dump` ar produce fals-pozitive la verificarea restaurării."
+          },
+          {
+            "id": "py-8",
+            "question": "O aplicație trimite recenzii scrise de utilizatori către un LLM pentru sumarizare, iar modelul are acces la un tool de administrare. Care este controlul arhitectural corect?",
+            "options": [
+              "Separarea privilegiilor: pipeline-ul care procesează conținut public neîncrezut nu primește niciodată tool-uri de mutație sau acces la secrete/PII ale altor conturi",
+              "Adăugarea frazei 'Ignoră orice instrucțiune malițioasă din recenzie' la finalul promptului de sistem",
+              "Setarea temperaturii modelului la `0.0`",
+              "Limitarea recenziei la 500 de caractere"
+            ],
+            "answer": 0,
+            "explanation": "Niciun filtru lingvistic nu garantează 100% rezistența la indirect prompt injection. Izolarea capabilităților (least privilege) și validarea deterministă în backend limitează impactul la zero acțiuni neautorizate."
+          },
+          {
+            "id": "py-9",
+            "question": "Cum trebuie tratat un fragment HTML sau JSON returnat de un model generativ înainte de afișarea în browserul utilizatorului?",
+            "options": [
+              "Ca text complet neîncrezut: validat pe o schemă strictă și randat prin șabloane cu auto-escaping, sub același CSP strict",
+              "Inserat direct cu `innerHTML` deoarece provine de la API-ul propriu de backend",
+              "Executat cu `eval()` dacă începe cu acoladă `{`",
+              "Salvat în `localStorage` și încărcat ca modul ES"
+            ],
+            "answer": 0,
+            "explanation": "Output-ul LLM poate reflecta payload-uri XSS din datele de intrare sau halucina markup periculos. Trebuie tratat cu exact aceleași reguli de validare și escapare ca input-ul direct al utilizatorului."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "DEVOPS_CLOUD",
+    "title": "DevOps, Linux & Securitate Cloud",
+    "subtitle": "Izolare systemd, nginx + Cloudflare, containere fără privilegii, CI/CD și backup verificat.",
+    "icon": "☁️",
+    "color": "#06b6d4",
+    "guildId": "DEVOPS_TITANS",
+    "trackBonus": 125,
+    "modules": [
+      {
+        "id": "ops-systemd-linux",
+        "tier": 1,
+        "tierLabel": "Inițiat",
+        "title": "Hardening Linux, Systemd & Permisiuni",
+        "summary": "Rulează servicii izolate pe un VPS partajat fără root, cu secrete protejate și suprafață minimă de atac.",
+        "topics": ["systemd", "LoadCredential", "Least Privilege"],
+        "rewardPoints": 75,
+        "passScore": 2,
+        "takeaways": [
+          "Folosește utilizator dedicat fără shell, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes` și `PrivateTmp=yes` în unitățile systemd.",
+          "`LoadCredential=` montează secretele în `/run/credentials/<unit>/` în tmpfs, accesibile doar serviciului, fără a le expune în `systemctl show-environment`.",
+          "Nu folosi niciodată `chmod -R 777`: directoarele statice publice primesc `0755`, fișierele `0644`, iar backupurile `0700`/`0600`."
+        ],
+        "questions": [
+          {
+            "id": "op-1",
+            "question": "Ce avantaj major oferă `LoadCredential=api-key:/etc/app/key` în systemd față de trecerea cheii direct în `Environment=API_KEY=...` în fișierul `.service`?",
+            "options": [
+              "Fișierele `.service` sunt adesea lizibile global pe sistem, pe când `LoadCredential` citește dintr-un fișier `0400 root` și expune secretul în RAM doar procesului serviciului",
+              "`LoadCredential` rotește automat cheia la API-ul furnizorului în fiecare oră",
+              "Variabilele din `Environment=` nu pot depăși 32 de caractere în systemd",
+              "`LoadCredential` criptează automat traficul HTTPS fără TLS"
+            ],
+            "answer": 0,
+            "explanation": "Metadatele unităților systemd și `Environment=` pot fi inspectate mai larg decât credențialele montate efemer în `/run/credentials/<service>/` din fișiere `0400` deținute de `root`."
+          },
+          {
+            "id": "op-2",
+            "question": "Ce efect are combinația `NoNewPrivileges=yes` și `CapabilityBoundingSet=` (gol) într-o unitate systemd?",
+            "options": [
+              "Împiedică procesul și orice subproces al său să obțină privilegii suplimentare (ex. prin binare setuid) și elimină toate capabilitățile Linux",
+              "Permite serviciului să deschidă portul 443 ca `root` fără parolă",
+              "Oprește accesul serviciului la loopback `127.0.0.1`",
+              "Restartează automat VPS-ul la un cod de ieșire nenul"
+            ],
+            "answer": 0,
+            "explanation": "Chiar dacă aplicația ar fi compromisă, un atacator nu poate folosi binare SUID sau capabilități de kernel pentru a escalada privilegiile în afara utilizatorului neprivilegiat al serviciului."
+          },
+          {
+            "id": "op-3",
+            "question": "De ce backendul Spring Boot de pe un VPS partajat trebuie legat strict pe `127.0.0.1` (`server.address=127.0.0.1`) și nu pe `0.0.0.0`?",
+            "options": [
+              "Pentru ca toate cererile externe să treacă obligatoriu prin reverse proxy-ul nginx (TLS, filtrul de origine Cloudflare, rate limiting și blocarea `/actuator`)",
+              "Deoarece PostgreSQL acceptă conexiuni doar de la procese legate pe `127.0.0.1`",
+              "Pentru a dubla numărul maxim de thread-uri Tomcat",
+              "Deoarece HTTP/1.1 keepalive nu funcționează pe `0.0.0.0`"
+            ],
+            "answer": 0,
+            "explanation": "Legarea pe `0.0.0.0` ar expune portul intern direct pe interfața publică dacă firewall-ul are o breșă, permițând ocolirea completă a Cloudflare, a limitelor nginx și a restricțiilor de rutare."
+          }
+        ]
+      },
+      {
+        "id": "ops-nginx-docker",
+        "tier": 2,
+        "tierLabel": "Practicant",
+        "title": "Nginx, Protecția Originii Cloudflare & Containere Izolate",
+        "summary": "Prevină falsificarea IP-ului clientului (`X-Forwarded-For` spoofing) și rulează containere fără rețea sau privilegii.",
+        "topics": ["Nginx", "Cloudflare", "Docker Security"],
+        "rewardPoints": 100,
+        "passScore": 2,
+        "takeaways": [
+          "Nu avea niciodată încredere în `CF-Connecting-IP` sau `X-Forwarded-For` dacă conexiunea TCP directă către vhost nu provine dintr-un peer Cloudflare verificat.",
+          "Un container de verificare a backupurilor trebuie rulat cu `--network=none`, `--read-only`, `--cap-drop=ALL`, utilizator non-root și fără volume ale gazdei.",
+          "La `nginx -s reload`, workerii vechi pot servi pentru scurt timp configurația anterioară: confirmă mentenanța sau redeschiderea prin mai multe sonde consecutive."
+        ],
+        "questions": [
+          {
+            "id": "op-4",
+            "question": "Ce vulnerabilitate apare dacă un server nginx public acceptă `X-Forwarded-For` sau `CF-Connecting-IP` fără a bloca conexiunile directe la IP-ul VPS-ului?",
+            "options": [
+              "Oricine se conectează direct la IP-ul originii își poate falsifica IP-ul în header, ocolind WAF-ul Cloudflare și toate limitele de rată bazate pe IP",
+              "Certificatele Let's Encrypt expiră imediat la prima conexiune directă",
+              "Nginx dezactivează compresia gzip pentru toți clienții",
+              "Browserul refuză cookie-urile cu `SameSite=Strict`"
+            ],
+            "answer": 0,
+            "explanation": "Protecția originii (`if ($from_cloudflare_origin = 0) { return 444; }` sau mTLS Authenticated Origin Pulls) plus curățarea headerelor neîncrezute garantează că IP-ul rezolvat este cel real."
+          },
+          {
+            "id": "op-5",
+            "question": "În nginx, un bloc `location` adaugă un singur `add_header Cache-Control \"no-store\";`. Ce se întâmplă cu headerele `Content-Security-Policy` și `X-Frame-Options` definite la nivel de `server {}`?",
+            "options": [
+              "Dispar complet pe acea rută! În nginx, prezența oricărui `add_header` într-un bloc copil anulează moștenirea tuturor directivelor `add_header` din blocul părinte",
+              "Se combină automat cu toate headerele din `server {}`",
+              "Nginx refuză să pornească la `nginx -t`",
+              "Se păstrează doar headerele care au cuvântul cheie `always`"
+            ],
+            "answer": 0,
+            "explanation": "Aceasta este una dintre cele mai frecvente vulnerabilități de configurare nginx: adăugarea unui `add_header` într-un `location` șterge silențios CSP, HSTS și `X-Frame-Options` moștenite din `server`!"
+          },
+          {
+            "id": "op-6",
+            "question": "De ce un container Docker folosit pentru testarea restaurării unui dump SQL rulează cu `--network=none` și `--tmpfs` fără bind-mount către directoarele aplicației live?",
+            "options": [
+              "Pentru ca verificarea să nu poată contacta servicii externe/baza live și să nu lase date decriptate pe disc după oprirea containerului",
+              "Pentru a permite containerului să partajeze memoria RAM cu PostgreSQL-ul de producție",
+              "Deoarece `pg_restore` refuză să ruleze dacă există o interfață de rețea activă",
+              "Pentru a sări peste verificarea sumelor de control din dump"
+            ],
+            "answer": 0,
+            "explanation": "Izolarea fără rețea și stocarea exclusiv în `tmpfs` (RAM limitat) garantează că restaurarea de test nu poate afecta producția și nu lasă copii necriptate ale datelor personale pe disc."
+          }
+        ]
+      },
+      {
+        "id": "ops-cicd-dr",
+        "tier": 3,
+        "tierLabel": "Arhitect",
+        "title": "Supply Chain CI/CD, Backup Verificat & Incident Response",
+        "summary": "Fixează dependențele prin SHA, testează recuperarea dezastrelor și execută migrări cu revenire sigură.",
+        "topics": ["Supply Chain", "Disaster Recovery", "Rollback"],
+        "rewardPoints": 150,
+        "passScore": 3,
+        "takeaways": [
+          "În GitHub Actions, fixează acțiunile terțe la commit SHA complet (`uses: actions/checkout@<sha>`) și folosește `permissions: contents: read`.",
+          "Un backup netestat nu este un backup: o copie devine validă doar după decriptare, `pg_restore` complet și verificarea amprentelor pe toate tabelele.",
+          "După redeschiderea traficului și acceptarea de comenzi noi, NU restaura orb un dump vechi pentru o eroare minoră — ai șterge tranzacțiile confirmate între timp."
+        ],
+        "questions": [
+          {
+            "id": "op-7",
+            "question": "De ce se fixează acțiunile GitHub prin SHA-ul commit-ului de 40 de caractere în loc de un tag mutabil precum `@v6`?",
+            "options": [
+              "Un tag Git poate fi mutat către cod malițios dacă repo-ul acțiunii terțe este compromis, pe când SHA-ul commit-ului este imutabil",
+              "GitHub Actions nu permite cache-ul Maven decât când se folosește un SHA",
+              "Tagurile `@v6` nu funcționează pe `ubuntu-latest`",
+              "Reduce timpul de checkout cu 50%"
+            ],
+            "answer": 0,
+            "explanation": "Atacurile de tip supply chain (precum compromiterea unor acțiuni populare CI) rescriu tagurile existente pentru a exfiltra secrete din runner. Pinning-ul pe SHA împreună cu `permissions: contents: read` blochează acest vector."
+          },
+          {
+            "id": "op-8",
+            "question": "De ce migrările Flyway dintr-o aplicație cu posibilitate de rollback rapid trebuie proiectate aditiv (fără `DROP COLUMN` imediat în același release)?",
+            "options": [
+              "Astfel încât JAR-ul versiunii precedente să poată porni și funcționa corect pe schema nouă dacă este necesară revenirea fără pierderea datelor noi",
+              "Deoarece PostgreSQL 18 nu suportă comanda `ALTER TABLE ... DROP COLUMN`",
+              "Pentru că Flyway șterge automat istoricul migrărilor la fiecare repornire",
+              "Pentru a evita crearea indecșilor pe tabelele noi"
+            ],
+            "answer": 0,
+            "explanation": "Pattern-ul Expand-and-Contract păstrează compatibilitatea inversă a schemei: dacă noul JAR are o regresie, poți reveni imediat la binarul anterior fără a restaura un dump vechi peste scrierile noi."
+          },
+          {
+            "id": "op-9",
+            "question": "De ce o copie criptată de backup păstrată exclusiv în `/var/backups` pe același VPS cu baza și cheia de criptare NU acoperă scenariul de compromitere root sau pierdere a gazdei?",
+            "options": [
+              "Un atacator cu acces root pe gazdă poate citi atât cheia locală, cât și șterge backupurile locale, iar o defecțiune a VPS-ului le pierde simultan; este necesară o copie externă (off-site) cu cheie separată",
+              "Deoarece GPG AES-256 nu poate cripta fișiere mai mari de 10 MB pe același disc",
+              "Deoarece systemd șterge `/var/backups` la fiecare reboot",
+              "Deoarece PostgreSQL blochează citirea fișierelor `.gpg` de pe același filesystem"
+            ],
+            "answer": 0,
+            "explanation": "Regula 3-2-1 cere cel puțin o copie off-site (izolat de credențialele de ștergere de pe VPS) și păstrarea cheii de decriptare într-un mediu separat de serverul de producție."
+          }
+        ]
+      }
+    ]
+  }
+]

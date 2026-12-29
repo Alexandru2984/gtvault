@@ -1,0 +1,411 @@
+[
+  {
+    "id": "bh-sql-concat",
+    "trackId": "JAVA_BACKEND",
+    "language": "Java / SQL",
+    "severity": "CRITIC",
+    "title": "Căutare comenzi în panoul administrativ",
+    "context": "Metoda caută comenzile unui utilizator după un filtru introdus în bara de căutare.",
+    "lines": [
+      "public List<Map<String, Object>> findOrders(String status, String query) {",
+      "    if (!ALLOWED_STATUSES.contains(status)) {",
+      "        throw ApiException.badRequest(\"Status invalid.\");",
+      "    }",
+      "    String sql = \"SELECT id, total FROM orders WHERE status = ? AND shipping_name ILIKE '%\" + query + \"%'\";",
+      "    return jdbc.queryForList(sql, status);",
+      "}"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Folosește parametru pozițional `?` cu wildcard-uri escapate (`ESCAPE '\\\\'`) în loc de concatenarea lui `query` în SQL",
+      "Înlocuiește `ILIKE` cu `LIKE` păstrând concatenarea directă a lui `query`",
+      "Adaugă `@Transactional(readOnly = true)` pe metodă pentru a bloca injecțiile SQL",
+      " Validează doar ca `query.length() <= 100` înainte de concatenare"
+    ],
+    "correctFix": 0,
+    "explanation": "Linia 5 concatenează direct inputul utilizatorului (`query`) în șirul SQL, permițând SQL Injection chiar dacă `status` este parametrizat. Toate valorile externe trebuie transmise ca parametri `?`, cu `%` și `_` escapate."
+  },
+  {
+    "id": "bh-int-overflow",
+    "trackId": "JAVA_BACKEND",
+    "language": "Java",
+    "severity": "RIDICAT",
+    "title": "Calculul reducerii procentuale la coșuri mari",
+    "context": "Funcția calculează reducerea în puncte AP pentru un cod promoțional procentual.",
+    "lines": [
+      "public int computeDiscount(int subtotalPoints, int discountPercent, int cap) {",
+      "    if (subtotalPoints <= 0 || discountPercent <= 0) {",
+      "        return 0;",
+      "    }",
+      "    int rawDiscount = (subtotalPoints * discountPercent) / 100;",
+      "    return cap > 0 ? Math.min(rawDiscount, cap) : rawDiscount;",
+      "}"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Execută înmulțirea pe 64 de biți: `(int) (((long) subtotalPoints * discountPercent) / 100L)`",
+      "Schimbă `Math.min` cu `Math.max` la linia 6",
+      "Împarte mai întâi `discountPercent / 100` pe tipul `int`",
+      "Declară parametrul `cap` ca `short`"
+    ],
+    "correctFix": 0,
+    "explanation": "Pe linia 5, `subtotalPoints * discountPercent` se evaluează pe 32 de biți (`int`). Pentru sume mari (ex. 30.000.000 AP * 80%), rezultatul depășește `Integer.MAX_VALUE` și devine negativ!"
+  },
+  {
+    "id": "bh-deadlock-order",
+    "trackId": "JAVA_BACKEND",
+    "language": "Java",
+    "severity": "RIDICAT",
+    "title": "Transfer de puncte AP între doi membri",
+    "context": "Serviciul blochează expeditorul și destinatarul înainte de mutarea punctelor.",
+    "lines": [
+      "@Transactional",
+      "public void transfer(String senderId, String recipientId, int amount) {",
+      "    if (senderId.equals(recipientId)) throw ApiException.badRequest(\"Cont identic\");",
+      "    UserProfile sender = wallet.lock(senderId);",
+      "    UserProfile recipient = wallet.lock(recipientId);",
+      "    wallet.debit(sender, amount, TxType.GIFT_SENT, \"Cadou\");",
+      "    wallet.credit(recipient, amount, TxType.GIFT_RECEIVED, \"Cadou\");",
+      "}"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Blochează cele două conturi în ordine deterministă după ID (`senderId.compareTo(recipientId) < 0`), nu în ordinea apelului",
+      "Elimină `@Transactional` ca fiecare `lock` să ruleze în autocommit",
+      "Mută `wallet.credit` înaintea apelului `wallet.debit`",
+      "Înlocuiește `senderId.equals(recipientId)` cu `senderId == recipientId`"
+    ],
+    "correctFix": 0,
+    "explanation": "Blocarea în ordinea `(senderId, recipientId)` la liniile 4–5 produce deadlock când A îi trimite lui B simultan cu B către A. Achiziționarea lock-urilor în ordine lexicografică a ID-urilor elimină așteptarea circulară."
+  },
+  {
+    "id": "bh-dom-href-xss",
+    "trackId": "WEB_FRONTEND",
+    "language": "JavaScript",
+    "severity": "CRITIC",
+    "title": "Randarea linkului dintr-o notificare",
+    "context": "Funcția generează un element HTML pentru notificările primite de utilizator.",
+    "lines": [
+      "function renderNotification(item) {",
+      "  const title = escapeHtml(item.title);",
+      "  const body = escapeHtml(item.body || '');",
+      "  const target = escapeHtml(item.link || '/notificari');",
+      "  return `<a class=\"notif-link\" href=\"${target}\"><strong>${title}</strong><span>${body}</span></a>`;",
+      "}"
+    ],
+    "buggyLine": 4,
+    "fixes": [
+      "Validează `item.link` ca rută internă sigură (`/cale` de pe aceeași origine, fără scheme `javascript:` sau `//`) înainte de escapare",
+      "Folosește `encodeURIComponent(item.link)` direct ca valoare completă a atributului `href`",
+      "Înlocuiește ghilimelele duble din `href=\"${target}\"` cu ghilimele simple",
+      "Elimină `escapeHtml` de pe `item.title`"
+    ],
+    "correctFix": 0,
+    "explanation": "Pe linia 4, `escapeHtml('javascript:alert(1)')` returnează exact `'javascript:alert(1)'`, deoarece nu conține `<`, `>` sau `\"`. La click pe notificare, scriptul s-ar executa în originea aplicației."
+  },
+  {
+    "id": "bh-stale-session-race",
+    "trackId": "WEB_FRONTEND",
+    "language": "JavaScript",
+    "severity": "MEDIU",
+    "title": "Încărcarea datelor private după schimbarea contului",
+    "context": "Componenta încarcă istoricul privat de comenzi și îl montează în pagină.",
+    "lines": [
+      "export async function loadPrivateOrders(root) {",
+      "  mount(root, html`<div class=\"skel skel-block\"></div>`);",
+      "  const activeSession = state.sessionId;",
+      "  const data = await get('/orders?page=0&size=10');",
+      "  mount(root, renderOrderList(data.items));",
+      "}"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Verifică `if (!alive() || state.sessionId !== activeSession) return;` după `await` înainte de `mount(...)` și pasează `signal` la `get()`",
+      "Apelează `JSON.parse(JSON.stringify(data))` înainte de `renderOrderList`",
+      "Mută `const activeSession = state.sessionId` după linia `mount(root, renderOrderList(...))`",
+      "Schimbă `async function` în `Promise.resolve().then(...)`"
+    ],
+    "correctFix": 0,
+    "explanation": "Pe linia 5, rezultatul este montat în DOM fără a verifica dacă `state.sessionId` mai este `activeSession` sau dacă pagina mai este activă, putând afișa comenzile vechiului cont după logout/switch."
+  },
+  {
+    "id": "bh-aria-boolean",
+    "trackId": "WEB_FRONTEND",
+    "language": "JavaScript",
+    "severity": "MEDIU",
+    "title": "Buton de filtrare cu stare ARIA în catalog",
+    "context": "Template-ul `html` ignoră valorile booleene (`false` și `true` devin șirul vid `''`) pentru a permite expresii condiționale.",
+    "lines": [
+      "function renderFilterChip(category, selectedCategory) {",
+      "  const isActive = category === selectedCategory;",
+      "  return html`<button class=\"chip\" type=\"button\"",
+      "    data-cat=\"${category}\" aria-pressed=\"${isActive}\">",
+      "    ${category}",
+      "  </button>`;",
+      "}"
+    ],
+    "buggyLine": 4,
+    "fixes": [
+      "Convertește explicit booleanul în string: `aria-pressed=\"${String(isActive)}\"`",
+      "Înlocuiește `aria-pressed` cu `checked=\"${isActive}\"` pe `<button>`",
+      "Folosește `Number(isActive)` pentru a randa `aria-pressed=\"1\"` sau `\"0\"`",
+      "Șterge atributul `type=\"button\"`"
+    ],
+    "correctFix": 0,
+    "explanation": "Deoarece motorul `html` transformă booleenele în `''`, linia 4 produce `aria-pressed=\"\"` atât pentru `true`, cât și pentru `false`, stricând stilul `[aria-pressed=\"true\"]` și cititoarele de ecran."
+  },
+  {
+    "id": "bh-py-shell-injection",
+    "trackId": "PYTHON_DATA",
+    "language": "Python",
+    "severity": "CRITIC",
+    "title": "Verificarea unei arhive de backup din script",
+    "context": "Funcția verifică integritatea unui fișier de backup primit ca nume de fișier.",
+    "lines": [
+      "import subprocess",
+      "",
+      "def verify_archive(archive_path: str) -> bool:",
+      "    cmd = f\"gzip -t {archive_path}\"",
+      "    result = subprocess.run(cmd, shell=True, timeout=15, capture_output=True)",
+      "    return result.returncode == 0"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Execută fără shell, cu listă de argumente și separator `--`: `subprocess.run(['gzip', '-t', '--', archive_path], shell=False, timeout=15, capture_output=True)`",
+      "Înlocuiește ghilimelele din `f\"gzip -t '{archive_path}'\"` păstrând `shell=True`",
+      "Mărește `timeout=15` la `timeout=300`",
+      "Folosește `os.system(cmd)` în loc de `subprocess.run`"
+    ],
+    "correctFix": 0,
+    "explanation": "Liniile 4–5 execută un șir interpolat cu `shell=True`, permițând execuție arbitrară de comenzi dacă numele conține `;`, `$()` sau backticks, iar fără `--` un nume care începe cu `-` este interpretat ca flag."
+  },
+  {
+    "id": "bh-py-mutable-default",
+    "trackId": "PYTHON_DATA",
+    "language": "Python",
+    "severity": "RIDICAT",
+    "title": "Colectarea erorilor de validare pe utilizator",
+    "context": "Funcția validează un payload și întoarce lista erorilor găsite pentru cererea curentă.",
+    "lines": [
+      "def validate_payload(data: dict, errors: list[str] = []) -> list[str]:",
+      "    if not data.get('email'):",
+      "        errors.append('Email lipsă')",
+      "    if len(data.get('name', '')) < 2:",
+      "        errors.append('Nume prea scurt')",
+      "    return errors"
+    ],
+    "buggyLine": 1,
+    "fixes": [
+      "Folosește `errors: list[str] | None = None` și inițializează `if errors is None: errors = []` în interiorul funcției",
+      "Adaugă `tuple(errors)` doar când lista este goală",
+      "Schimbă `errors.append(...)` cu `errors += [...]` păstrând `errors = []` în semnătură",
+      "Declară funcția cu `async def`"
+    ],
+    "correctFix": 0,
+    "explanation": "Pe linia 1, lista implicită `[]` este creată o singură dată la definirea funcției și este partajată între toate cererile! O cerere validă ulterioară va primi erorile acumulate de la cererile anterioare."
+  },
+  {
+    "id": "bh-py-tar-slip",
+    "trackId": "PYTHON_DATA",
+    "language": "Python",
+    "severity": "CRITIC",
+    "title": "Extragerea unei arhive tar într-un director izolat",
+    "context": "Scriptul despachetează o arhivă tar într-un director temporar pentru analiză.",
+    "lines": [
+      "import pathlib, tarfile",
+      "",
+      "def unpack_bundle(tar_path: pathlib.Path, dest_dir: pathlib.Path) -> None:",
+      "    dest_dir.mkdir(parents=True, exist_ok=True)",
+      "    with tarfile.open(tar_path, 'r:gz') as archive:",
+      "        archive.extractall(path=dest_dir)"
+    ],
+    "buggyLine": 6,
+    "fixes": [
+      "Validează fiecare membru (fără symlink/hardlink/device, fără `..` sau căi în afara `dest_dir.resolve()`) și folosește `filter='data'` cu plafon de dimensiune",
+      "Schimbă modul de deschidere din `'r:gz'` în `'r:*'`",
+      "Apelează `os.chdir(dest_dir)` înainte de `archive.extractall('.')`",
+      "Șterge `dest_dir.mkdir(parents=True, exist_ok=True)`"
+    ],
+    "correctFix": 0,
+    "explanation": "`archive.extractall(path=dest_dir)` fără filtru/validare este vulnerabil la Tar Slip: un membru cu numele `../../.ssh/authorized_keys` sau un symlink malițios poate scrie fișiere oriunde pe disc."
+  },
+  {
+    "id": "bh-nginx-add-header",
+    "trackId": "DEVOPS_CLOUD",
+    "language": "Nginx",
+    "severity": "RIDICAT",
+    "title": "Cache-Control pe o rută HTML în nginx",
+    "context": "Blocul `server` setează CSP, HSTS și `X-Frame-Options`, iar ruta `/magazin` dezactivează cache-ul.",
+    "lines": [
+      "add_header Content-Security-Policy \"default-src 'none'; script-src 'self'\" always;",
+      "add_header X-Frame-Options \"DENY\" always;",
+      "add_header X-Content-Type-Options \"nosniff\" always;",
+      "",
+      "location = /magazin {",
+      "    add_header Cache-Control \"no-store\" always;",
+      "    try_files /pages/magazin.html /index.html =404;",
+      "}"
+    ],
+    "buggyLine": 6,
+    "fixes": [
+      "Folosește `expires -1;` (sau repetă/include toate headerele de securitate), deoarece `add_header` în `location` anulează moștenirea CSP și `X-Frame-Options` din `server`",
+      "Elimină cuvântul `always` de pe linia 6 ca să păstreze headerele părinte",
+      "Mută `try_files` înaintea directivei `add_header` din `location`",
+      "Schimbă `location = /magazin` în `location ^~ /magazin`"
+    ],
+    "correctFix": 0,
+    "explanation": "În nginx, orice directivă `add_header` într-un bloc `location` oprește complet moștenirea tuturor directivelor `add_header` din `server {}`. Pe `/magazin` ar dispărea CSP, `X-Frame-Options` și `nosniff`!"
+  },
+  {
+    "id": "bh-nginx-xff-spoof",
+    "trackId": "DEVOPS_CLOUD",
+    "language": "Nginx",
+    "severity": "CRITIC",
+    "title": "Transmiterea IP-ului clientului către backend",
+    "context": "Configurația trimite IP-ul clientului către backendul Spring Boot pentru rate limiting.",
+    "lines": [
+      "location ^~ /RewardHub/api/ {",
+      "    limit_req zone=rewardhub_api burst=40 nodelay;",
+      "    proxy_http_version 1.1;",
+      "    proxy_set_header Host $http_host;",
+      "    proxy_set_header X-Real-IP $http_x_forwarded_for;",
+      "    proxy_pass http://rewardhub_backend;",
+      "}"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Setează `proxy_set_header X-Real-IP $remote_addr;` (după validarea peer-ului Cloudflare prin `real_ip_header` și `set_real_ip_from`), nu `$http_x_forwarded_for` brut trimis de client",
+      "Înlocuiește `$http_x_forwarded_for` cu `$http_client_ip` trimis de browser",
+      "Elimină `limit_req` ca backendul să vadă toate cererile",
+      "Schimbă `proxy_http_version 1.1` în `1.0`"
+    ],
+    "correctFix": 0,
+    "explanation": "Variabila `$http_x_forwarded_for` conține headerul brut controlat de client. Un atacator poate trimite un `X-Forwarded-For` fals la fiecare cerere pentru a ocoli complet rate limiting-ul din backend!"
+  },
+  {
+    "id": "bh-gha-tag-injection",
+    "trackId": "DEVOPS_CLOUD",
+    "language": "GitHub Actions",
+    "severity": "CRITIC",
+    "title": "Verificarea titlului unui Pull Request în CI",
+    "context": "Workflow-ul validează formatul titlului unui PR deschis de un contribuitor extern.",
+    "lines": [
+      "jobs:",
+      "  lint-pr:",
+      "    runs-on: ubuntu-latest",
+      "    steps:",
+      "      - name: Check PR title format",
+      "        run: echo \"Checking ${{ github.event.pull_request.title }}\" | grep -E '^(feat|fix|docs):'"
+    ],
+    "buggyLine": 6,
+    "fixes": [
+      "Transmite valoarea printr-o variabilă de mediu (`env: PR_TITLE: ${{ ... }}`) și folosește `\"$PR_TITLE\"` în bash, fără interpolare `${{ }}` direct în `run:`",
+      "Înlocuiește ghilimelele duble din `echo` cu ghilimele simple în jurul `${{ ... }}`",
+      "Adaugă `set -e` pe prima linie din `run:`",
+      "Rulează pasul pe `macos-latest` în loc de `ubuntu-latest`"
+    ],
+    "correctFix": 0,
+    "explanation": "Expresia `${{ github.event.pull_request.title }}` este expandată textual înainte ca bash să ruleze scriptul! Un titlu de PR precum `\"; curl ... #` execută cod arbitrar în runnerul CI."
+  },
+  {
+    "id": "bh-throttle-trim-mismatch",
+    "trackId": "JAVA_BACKEND",
+    "language": "Java",
+    "severity": "RIDICAT",
+    "title": "Cheia de limitare a autentificărilor eșuate",
+    "context": "Limitatorul calculează cheia contului înainte ca serviciul de login să normalizeze emailul cu `email.trim().toLowerCase(Locale.ROOT)`.",
+    "lines": [
+      "static String accountThrottleKey(String rawEmail) {",
+      "    if (rawEmail == null) {",
+      "        return \"login-fail|empty\";",
+      "    }",
+      "    String key = rawEmail.strip().toLowerCase(Locale.ROOT);",
+      "    return \"login-fail|\" + sha256Hex(key);",
+      "}"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Folosește exact aceeași funcție de curățare ca la login (eliminând atât caracterele de control ASCII `<= 0x20` cât și spațiile Unicode), ca `\u0001email` să nu primească alt bucket",
+      "Elimină `.toLowerCase(Locale.ROOT)` pentru a păstra majusculele distincte",
+      "Folosește `MD5` în loc de `SHA-256` la linia 6",
+      "Trunchiază emailul la primele 8 caractere înainte de hash"
+    ],
+    "correctFix": 0,
+    "explanation": "În Java, `String.trim()` elimină caracterele de control `\\u0000.. \\u0020`, pe când `String.strip()` NU elimină `\\u0001..\\u0008` sau `\\u001b`. Un atacator ar obține o cheie nouă în limitator la fiecare încercare, dar loginul ar rezolva același cont!"
+  },
+  {
+    "id": "bh-jwt-alg-confusion",
+    "trackId": "JAVA_BACKEND",
+    "language": "Java",
+    "severity": "CRITIC",
+    "title": "Decodarea unui token JWT primit în antet",
+    "context": "Filtrul extrage `userId` dintr-un token Bearer primit de la client.",
+    "lines": [
+      "public Optional<String> extractUserId(String jwt) {",
+      "    String[] parts = jwt.split(\"\\\\.\");",
+      "    if (parts.length != 3) return Optional.empty();",
+      "    String payloadJson = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);",
+      "    return Optional.ofNullable(objectMapper.readTree(payloadJson).path(\"sub\").asText(null));",
+      "}"
+    ],
+    "buggyLine": 4,
+    "fixes": [
+      "Verifică obligatoriu semnătura criptografică HMAC/cheia fixă, `iss` și `exp` cu parserul JJWT (`verifyWith(signingKey).build().parseSignedClaims(jwt)`) înainte de a citi orice claim",
+      "Verifică doar ca `parts[2]` (semnătura) să nu fie un string gol",
+      "Folosește `Base64.getDecoder()` standard în loc de `getUrlDecoder()`",
+      "Citește `userId` din `parts[0]` (header) în loc de `parts[1]`"
+    ],
+    "correctFix": 0,
+    "explanation": "Liniile 4–5 decodează Base64 payload-ul JWT fără nicio verificare a semnăturii sau expirării! Oricine ar putea fabrica un token pentru orice `sub` (inclusiv un administrator)."
+  },
+  {
+    "id": "bh-jsonld-script-breakout",
+    "trackId": "WEB_FRONTEND",
+    "language": "JavaScript",
+    "severity": "CRITIC",
+    "title": "Generarea datelor structurate JSON-LD în SSR/Build",
+    "context": "Scriptul de build inserează schema produsului în `<head>` pentru SEO.",
+    "lines": [
+      "function injectStructuredData(htmlShell, schemaObject) {",
+      "  if (!schemaObject) return htmlShell;",
+      "  const rawJson = JSON.stringify(schemaObject);",
+      "  const tag = `<script type=\"application/ld+json\">${rawJson}</script>`;",
+      "  return htmlShell.replace('</head>', () => `${tag}\\n</head>`);",
+      "}"
+    ],
+    "buggyLine": 3,
+    "fixes": [
+      "Înlocuiește `<` cu `\\u003c` după serializare (`JSON.stringify(schemaObject).replaceAll('<', '\\\\u003c')`), ca secvența `</script>` dintr-un string să nu închidă tagul HTML",
+      "Apelează `escapeHtml(JSON.stringify(schemaObject))` transformând toate ghilimelele în `&quot;`",
+      "Folosește `htmlShell.replace('</head>', tag + '</head>')` fără funcție callback",
+      "Mută tagul `<script type=\"application/ld+json\">` după `</footer>`"
+    ],
+    "correctFix": 0,
+    "explanation": "Dacă un câmp din `schemaObject` conține `</script><script>...`, parserul HTML închide tagul JSON-LD și execută scriptul următor! `replaceAll('<', '\\u003c')` păstrează JSON-ul 100% valid și blochează breakout-ul HTML (`escapeHtml` ar strica ghilimelele JSON)."
+  },
+  {
+    "id": "bh-docker-root-socket",
+    "trackId": "DEVOPS_CLOUD",
+    "language": "Docker / Bash",
+    "severity": "CRITIC",
+    "title": "Container izolat pentru rularea testelor de verificare",
+    "context": "Scriptul pornește un container efemer care trebuie să fie complet izolat de gazdă.",
+    "lines": [
+      "docker run --rm \\",
+      "  --network=none \\",
+      "  --read-only \\",
+      "  --cap-drop=ALL \\",
+      "  -v /var/run/docker.sock:/var/run/docker.sock \\",
+      "  --memory=512m verifier-image:1.0"
+    ],
+    "buggyLine": 5,
+    "fixes": [
+      "Elimină montarea socketului `/var/run/docker.sock` (care oferă echivalentul accesului `root` pe gazdă!) și adaugă `--user` neprivilegiat",
+      "Adaugă `:ro` la finalul montării `/var/run/docker.sock:/var/run/docker.sock:ro`",
+      "Înlocuiește `--cap-drop=ALL` cu `--privileged`",
+      "Schimbă `--network=none` în `--network=host`"
+    ],
+    "correctFix": 0,
+    "explanation": "Montarea `/var/run/docker.sock` în interiorul containerului (chiar și cu `:ro`, deoarece apelurile HTTP pe socketul Unix sunt permise!) permite procesului din container să pornească un alt container privilegiat cu `/` al gazdei montat, anulând toată izolarea!"
+  }
+]

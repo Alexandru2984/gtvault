@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { date, num, plural } from '../format.js';
 import { avatar, emptyState, skeletonPage, stars } from '../components.js';
 import { setMeta } from '../seo.js';
+import { skillMatrixCard } from './skills.js';
 
 const HEX = /^#[0-9a-fA-F]{3,8}$/;
 
@@ -55,6 +56,7 @@ export default async function member({ root, params, signal, alive }) {
       <div class="kpi"><span class="kpi-label">Insigne</span><span class="kpi-value">🏅 ${num(p.badgeCount)}</span><span class="kpi-sub">deblocate</span></div>
       <div class="kpi"><span class="kpi-label">Tech Wordle</span><span class="kpi-value">${num(p.wordle?.wins || 0)}</span><span class="kpi-sub">câștigate din ${num(p.wordle?.played || 0)} · serie max ${num(p.wordle?.maxStreak || 0)}</span></div>
     </div>
+    ${p.skills ? skillMatrixCard(p.skills) : ''}
     ${p.seasons?.length ? html`<section class="card card-pad stack" aria-labelledby="season-trophies-h">
       <h2 class="card-title" id="season-trophies-h">🏆 Podiumuri de sezon</h2>
       <ul class="season-mine">${join(p.seasons, (t) => html`<li><a href="/clasament?sezon=${t.seasonId}">${['🏆', '🥈', '🥉'][t.rank - 1] || '🎖️'} Locul ${t.rank} · ${t.label}</a><span class="small muted">${num(t.xp)} XP</span></li>`)}</ul>
