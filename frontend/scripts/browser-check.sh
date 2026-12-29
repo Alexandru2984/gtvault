@@ -123,3 +123,6 @@ with urllib.request.urlopen(request) as response: assert response.status==200
 PY
 
 REWARDHUB_TEST_URL="$preview_url" REWARDHUB_MAIL_SINK_URL="http://127.0.0.1:$preview_mail_port" npm run test:browser
+if test "${REWARDHUB_SKIP_CROSS_BROWSER:-0}" != "1"; then
+    REWARDHUB_TEST_URL="$preview_url" npm run test:cross-browser
+fi

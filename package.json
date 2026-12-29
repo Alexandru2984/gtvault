@@ -9,11 +9,12 @@
     "test:frontend": "node --test frontend/tests/*.test.mjs",
     "test:tooling": "node --test scripts/*.test.mjs",
     "test:browser": "node frontend/tests/browser.mjs",
+    "test:cross-browser": "node frontend/tests/cross-browser.mjs",
     "build:frontend": "node frontend/scripts/build.mjs"
   },
   "devDependencies": {
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "globals": "17.15.0",
-    "playwright": "1.65.2"
+    "playwright": "1.66.0"
   }
 }
