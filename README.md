@@ -1,7 +1,7 @@
 # RewardHub · Generația Tech
 
 [![Java](https://img.shields.io/badge/Java-21%20%7C%2025-orange.svg?style=flat-square&logo=openjdk)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.3-brightgreen.svg?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen.svg?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-blue.svg?style=flat-square&logo=postgresql)](https://www.postgresql.org/)
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-blueviolet.svg?style=flat-square&logo=githubactions)](https://github.com/Alexandru2984/gtvault/actions)
 [![Producție](https://img.shields.io/badge/Producție-shop.micutu.com-success.svg?style=flat-square)](https://shop.micutu.com)
@@ -59,7 +59,7 @@ Documente înrudite:
 
 | Componentă | Detalii |
 | --- | --- |
-| Backend | Java 21 (verificat și pe 25), Spring Boot 4.1.3, Tomcat 11.0.30, Spring Security 7 cu JWS compact și sesiuni revocabile, JdbcTemplate și JPA |
+| Backend | Java 21 (verificat și pe 25), Spring Boot 4.2.0, Tomcat 11.0.30, Spring Security 7 cu JWS compact și sesiuni revocabile, JdbcTemplate și JPA |
 | Bază de date | PostgreSQL 18, migrări Flyway `V1`–`V18`, Hibernate în modul `validate` cu timeout-uri SQL per conexiune |
 | Frontend | Module ES fără framework și fără CDN (55 module în `frontend/`). Build static în `target/frontend/` cu 22 de pagini HTML pre-randate (catalog, produse, trasee tehnice, FAQ), JSON-LD, sitemap și robots |
 | Securitate web | CSP strict cu nonce fără `unsafe-inline`, `COOP`/`CORP` `same-origin`, `HSTS`, `X-Frame-Options: DENY` și limitare de rată servite de nginx; API sub `/RewardHub/api` |
