@@ -8,7 +8,8 @@ import { waitForRenderedPage } from './rendered-page.mjs';
 const origin = 'https://shop.micutu.com';
 const output = 'output/playwright/public';
 const paths = new Map([
-  ['/', /Lucrurile bune/], ['/magazin', /^Magazin$/], ['/produs/rew-templatecv', /^Template CV$/],
+  ['/', /Lucrurile bune/], ['/magazin', /^Magazin$/], ['/trasee', /^Arborele de Skilluri$/],
+  ['/produs/rew-templatecv', /^Template CV$/],
   ['/wordle', /Wordle/], ['/bresle', /Bresle/], ['/clasament', /Clasament/],
   ['/ajutor', /Întrebări frecvente/], ['/autentificare', /Intră în cont/],
   ['/recupereaza-cont', /Ai uitat parola/], ['/confirma-email', /Confirmă adresa de email/],
@@ -90,14 +91,14 @@ try {
   const stale = await context.request.get(origin + '/RewardHub/api/rewards', { headers: { 'Sec-Fetch-Mode': 'cors' } });
   assert.equal(stale.status(), 426);
   assert.equal((await stale.json()).error, 'CLIENT_UPDATE_REQUIRED');
-  for (const [path, status] of Object.entries({ '/rewards': 200, '/flash-deals': 200, '/leaderboard': 200, '/guilds': 200, '/guilds/challenges': 200, '/community/activity': 200, '/community/stats': 200, '/games/wordle': 200, '/auth/session': 200, '/user/me': 401, '/admin/stats': 401 })) {
+  for (const [path, status] of Object.entries({ '/rewards': 200, '/rewards/collections': 200, '/skills': 200, '/proposals/roadmap': 200, '/flash-deals': 200, '/leaderboard': 200, '/guilds': 200, '/guilds/challenges': 200, '/community/activity': 200, '/community/stats': 200, '/games/wordle': 200, '/auth/session': 200, '/user/me': 401, '/admin/stats': 401 })) {
     const response = await context.request.get(origin + '/RewardHub/api' + path, { headers });
     assert.equal(response.status(), status, path);
     await response.json();
     api[path] = status;
   }
   for (const name of ['js/api.js', 'js/store.js', 'js/main.js', 'js/session-settings.js', 'js/identity-links.js',
-    'js/views/identity.js', 'css/app.css', 'images/type/ibm-plex-sans-latin.woff2', 'images/type/ibm-plex-sans-latin-ext.woff2']) {
+    'js/views/identity.js', 'js/views/skills.js', 'css/app.css', 'images/type/ibm-plex-sans-latin.woff2', 'images/type/ibm-plex-sans-latin-ext.woff2']) {
     const response = await context.request.get(origin + '/' + name);
     assert.equal(response.status(), 200);
     const served = createHash('sha256').update(await response.body()).digest('hex');

@@ -36,6 +36,8 @@ const faqData = JSON.parse(faq.match(/<script type="application\/ld\+json" id="p
 assert.equal(faqData['@type'], 'FAQPage');
 assert.ok(faqData.mainEntity.length >= 5 && faqData.mainEntity.every((q) => q.name && q.acceptedAnswer?.text), 'FAQ questions have answers');
 assert.ok(faqData.mainEntity.every((q) => !/href="\//.test(q.acceptedAnswer.text)), 'FAQ links are absolute');
+const skillsTypes = schemas.get('pages/trasee.html') || [];
+assert.ok(skillsTypes.includes('ItemList') && skillsTypes.includes('BreadcrumbList'), 'pages/trasee.html: ItemList and BreadcrumbList');
 const products = [...schemas].filter(([name]) => name.startsWith('pages/produs/'));
 assert.ok(products.length > 0, 'product pages were generated');
 for (const [name, types] of products) {

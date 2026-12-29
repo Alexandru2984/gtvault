@@ -90,3 +90,37 @@ export function productSchema(reward, image, { rating = true } = {}) {
     ],
   };
 }
+
+export const SKILLS_DESCRIPTION = 'Parcurge traseele tehnice Java, Frontend, Python și DevOps, rezolvă provocarea zilnică Code Bug Hunter și câștigă puncte de activitate (AP).';
+
+export const SKILL_TRACK_SEO_ITEMS = [
+  ['Java & Arhitectură Backend', 'JAVA_BACKEND', 'JVM modern, concurență sigură, Spring Security și tranzacții PostgreSQL.'],
+  ['Web, Frontend & Securitate Browser', 'WEB_FRONTEND', 'DOM sigur, evenimente, HTTP/CSP, cookie-uri HttpOnly și accesibilitate.'],
+  ['Python, Date & Algoritmi', 'PYTHON_DATA', 'Structuri de date, complexitate algoritmică, procesare robustă și testare automată.'],
+  ['DevOps, Linux & Cloud', 'DEVOPS_CLOUD', 'Procese Linux, containere Docker neprivilegiate, nginx, TLS și CI/CD.'],
+];
+
+/** Schema traseelor tehnice, comuna paginii live /trasee si HTML-ului generat la build. */
+export function skillsSchema() {
+  const url = `${SITE.origin}/trasee`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'ItemList',
+        '@id': `${url}#trasee`,
+        name: 'Arborele de Skilluri · Generația Tech',
+        description: SKILLS_DESCRIPTION,
+        numberOfItems: SKILL_TRACK_SEO_ITEMS.length,
+        itemListElement: SKILL_TRACK_SEO_ITEMS.map(([name, id, description], index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name,
+          description,
+          url: `${url}?track=${id}`,
+        })),
+      },
+      breadcrumbSchema([['Acasă', '/'], ['Arborele de Skilluri', '/trasee']]),
+    ],
+  };
+}

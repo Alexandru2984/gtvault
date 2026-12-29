@@ -2,6 +2,7 @@ package gtshop.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
@@ -27,6 +28,7 @@ public class JwtTokenProvider {
     private final long jwtExpirationMs;
     private final String issuer;
     private SecretKey signingKey;
+    private JwtParser parser;
 
     public JwtTokenProvider(@Value("${jwt.secret:}") String jwtSecret,
                             @Value("${jwt.expiration:604800000}") long jwtExpirationMs,
@@ -47,6 +49,14 @@ public class JwtTokenProvider {
             throw new IllegalStateException("jwt.expiration trebuie sa fie de cel putin 60 de secunde.");
         }
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
+        this.parser = Jwts.parser()
+                .verifyWith(signingKey)
+                .zip().clear().and()
+                .enc().clear().and()
+                .key().clear().and()
+                .requireIssuer(issuer)
+                .clockSkewSeconds(30)
+                .build();
     }
 
     public record IssuedToken(String token, Instant expiresAt, String id, Instant issuedAt) {}
@@ -76,17 +86,11 @@ public class JwtTokenProvider {
     }
 
     public Optional<TokenClaims> parse(String token) {
-        if (token == null || token.isBlank() || token.length() > 4096) {
+        if (token == null || token.isBlank() || token.length() > 4096 || !isThreeSegmentJws(token)) {
             return Optional.empty();
         }
         try {
-            Claims claims = Jwts.parser()
-                    .verifyWith(signingKey)
-                    .requireIssuer(issuer)
-                    .clockSkewSeconds(30)
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+            Claims claims = parser.parseSignedClaims(token).getPayload();
             String subject = claims.getSubject();
             String id = claims.getId();
             if (subject == null || subject.isBlank() || id == null || !id.matches("[a-f0-9-]{36}")) {
@@ -97,5 +101,13 @@ public class JwtTokenProvider {
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    private static boolean isThreeSegmentJws(String token) {
+        int first = token.indexOf('.');
+        if (first <= 0) return false;
+        int second = token.indexOf('.', first + 1);
+        if (second <= first + 1 || second >= token.length() - 1) return false;
+        return token.indexOf('.', second + 1) < 0;
     }
 }

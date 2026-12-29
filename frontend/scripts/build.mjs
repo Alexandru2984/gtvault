@@ -1,7 +1,7 @@
 import { chmod, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { esc, productImage } from '../js/dom.js';
-import { SITE, productSchema } from '../js/seo.js';
+import { SITE, SKILLS_DESCRIPTION, SKILL_TRACK_SEO_ITEMS, productSchema, skillsSchema } from '../js/seo.js';
 import { legalContent } from '../js/views/legal.js';
 import { HELP_DESCRIPTION, helpContent, helpSchema } from '../js/views/help.js';
 
@@ -48,6 +48,7 @@ await writeFile(path.join(output, 'pages/magazin.html'), page('Magazin de premii
   `<section class="page"><h1>Magazin</h1><div class="products">${catalogLinks}</div></section>`));
 
 const publicPages = [
+  ['/trasee', 'Arborele de Skilluri', SKILLS_DESCRIPTION],
   ['/activitati', 'Activități', 'Quiz, recompensă zilnică și misiuni pentru membrii comunității Generația Tech.'],
   ['/wordle', 'Tech Wordle', 'Descoperă cuvântul tehnic al zilei și câștigă puncte de activitate.'],
   ['/clasament', 'Clasament', 'Clasamente săptămânale și lunare, plus sezoane cu premii în AP pentru cei mai activi membri.'],
@@ -57,13 +58,17 @@ const publicPages = [
   ['/confidentialitate', 'Confidențialitate', 'Informații despre datele folosite în RewardHub și opțiunile contului.'],
   ['/termeni', 'Reguli de utilizare', 'Reguli pentru puncte, recompense, comenzi și participarea în comunitate.'],
 ];
+const staticTracks = SKILL_TRACK_SEO_ITEMS.map(([name, id, summary]) => `<article class="card card-pad stack">
+  <a href="/trasee?track=${encodeURIComponent(id)}"><strong>${esc(name)}</strong></a><p>${esc(summary)}</p></article>`).join('');
 for (const [pathname, title, description] of publicPages) {
   const content = ['/confidentialitate', '/termeni'].includes(pathname)
     ? String(legalContent(pathname === '/confidentialitate'))
     : pathname === '/ajutor' ? String(helpContent())
-      : `<section class="page"><h1>${esc(title)}</h1><p>${esc(description)}</p><noscript><p>Activează JavaScript pentru funcțiile interactive.</p></noscript></section>`;
+      : pathname === '/trasee' ? `<section class="page stack"><h1>${esc(title)}</h1><p>${esc(description)}</p><div class="products">${staticTracks}</div></section>`
+        : `<section class="page"><h1>${esc(title)}</h1><p>${esc(description)}</p><noscript><p>Activează JavaScript pentru funcțiile interactive.</p></noscript></section>`;
+  const schema = pathname === '/ajutor' ? helpSchema(SITE.origin) : pathname === '/trasee' ? skillsSchema() : null;
   await writeFile(path.join(output, 'pages', pathname.slice(1) + '.html'), page(`${title} · RewardHub`, description, pathname,
-    content, pathname === '/ajutor' ? helpSchema(SITE.origin) : null));
+    content, schema));
 }
 
 const productPaths = [];

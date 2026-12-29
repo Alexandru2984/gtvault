@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "package": "io.jsonwebtoken:jjwt-impl",
+    "id": "GHSA-j78m-9g88-c867",
+    "reason": "CVE-2026-142242 vizează decompresia JWE nelimitată (DEF/GZIP) în DefaultJwtParser și nu are încă o versiune remediată publicată în Maven Central (inclusiv 0.13.0). Aplicația acceptă exclusiv JWS compact cu 3 segmente semnate HMAC-SHA și dezactivează explicit algoritmii zip(), enc() și key() în JwtTokenProvider (verificat în JwtTokenProviderTest).",
+    "reviewBy": "2027-01-29"
+  }
+]

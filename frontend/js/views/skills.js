@@ -3,7 +3,7 @@ import { get, post, enc, isAbort } from '../api.js';
 import { icon } from '../icons.js';
 import { num, plural } from '../format.js';
 import { apAmount, countdownEl, emptyState, loginPrompt, progress, skeletonPage } from '../components.js';
-import { setMeta } from '../seo.js';
+import { SKILLS_DESCRIPTION, setMeta, skillsSchema } from '../seo.js';
 import { setQuery } from '../router.js';
 import { isAuthed, state } from '../store.js';
 import { busy, celebrate, handleError, modal, toast, toastOk } from '../ui.js';
@@ -20,7 +20,9 @@ const SEVERITY_TAG = {
 export default async function skills({ root, query, signal, alive }) {
   setMeta({
     title: 'Arborele de Skilluri & Code Bug Hunter',
-    description: 'Parcurge traseele tehnice Java, Frontend, Python și DevOps, rezolvă provocarea zilnică Code Bug Hunter și câștigă puncte de activitate (AP).',
+    description: SKILLS_DESCRIPTION,
+    path: '/trasee',
+    jsonld: skillsSchema(),
   });
   mount(root, skeletonPage());
   const ownerToken = state.sessionId;

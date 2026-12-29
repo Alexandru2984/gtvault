@@ -1,8 +1,10 @@
 # Plan de produs RewardHub
 
-Actualizat la 5 decembrie 2026.
+Actualizat la 29 decembrie 2026.
 
 ## Starea verificată
+
+Etapa locală din 29 decembrie 2026 completează traseele tehnice interactive (**Arborele de Skilluri** pe `/trasee` cu 4 specializări × 3 trepte și provocarea zilnică **Code Bug Hunter**, schema `V17`), colecțiile tematice de premii și recomandările explicate transparent în magazin, alertele deduplicate la pornirea ofertelor programate și pentru obiectivele de economisire (schema `V18`), instrucțiunile de utilizare specifice fiecărui premiu digital și roadmap-ul public al propunerilor din `/comunitate`, împreună cu remedierile de securitate `SEC-42`–`SEC-47` (canonizarea limitării la login, reguli de portofel/notificări/anulare pentru conturi neconfirmate, confidențialitatea autorilor/destinatarilor cu profil privat, eliminarea overflow-ului de paginare, headerele nginx `COOP`/`CORP`, actualizarea Tomcat la `11.0.30` și dezactivarea decompresiei/JWE în `JwtTokenProvider`). Verificarea locală completă a trecut 313 teste backend pe PostgreSQL 18.6, 17 teste unitare frontend, 2 teste de tooling, 55 de module ES, 22 de pagini SEO statice și suita completă E2E Chromium prin nginx la 320–1440 px, fără modificarea serviciului live sau `git push`.
 
 Backendul folosește Java și Spring Boot, PostgreSQL și Flyway. Frontendul modular este în `frontend/`. Domeniul public trece prin Cloudflare și vhost-ul nginx `gtshop`.
 
@@ -81,13 +83,13 @@ Serviciul de email și regulile pentru acordarea premiilor vor fi alese înainte
 | Obiectiv de economisire | Implementat și verificat. Premiu țintă pe server, estimare prin calculul checkout, progres AP și o alertă per selecție când devine eligibil |
 | Provocări săptămânale | Obiective cu început și sfârșit, progres verificat și o singură revendicare |
 | Sezoane de clasament | Publicate la 4 decembrie 2026. Luni calendaristice (ora României), top 10 după XP-ul lunii, minimum 300 XP, premii de 500/300/200/100 AP fără XP suplimentar, arhivă publică, numărătoare inversă și podiumuri pe profil |
-| Trasee de învățare | Colecții de quiz-uri pe Java, frontend, Python și DevOps |
+| Trasee de învățare | Implementate și verificate local (V17). Arbore de Skilluri pe Java, Frontend, Python și DevOps (12 module pe 3 trepte secvențiale + bonus de finalizare a traseului) și provocarea zilnică Code Bug Hunter |
 | Explicații după quiz | Caiet privat publicat la 4 decembrie 2026: întrebări și alegeri salvate, filtre pe categorie și greșeli, statistici și recapitulare interactivă fără AP. Resursele autorilor rămân de adăugat |
 | Istoric Wordle | Publicat la 4 decembrie 2026. Paginare, filtre, replay pentru rundele încheiate și distribuire cu scor și grilă fără litere |
 | Provocări de breaslă | Publicate la 4 decembrie 2026. Un obiectiv săptămânal rotit (XP, quiz-uri, Wordle, zile de prezență, misiuni), cu țintă după membrii activi. Contribuția rămâne la breasla din momentul câștigului. Membrii cu contribuție minimă primesc 150 AP dacă breasla atinge ținta, cel mult un premiu pe săptămână |
 | Preferințe de notificare | Implementată selectarea a cinci categorii de alerte în aplicație. Agregarea periodică rămâne de evaluat |
-| Colecții de premii | Liste tematice și recomandări explicate prin preferințe explicite |
-| Alerte de obiectiv | Notificări când premiul țintă revine în stoc sau intră în ofertă |
+| Colecții de premii | Implementate și verificate local. 4 colecții tematice în magazin și secțiunea „Pentru tine” cu motiv explicat pe baza traseului tehnic, ofertelor active și soldului AP |
+| Alerte de obiectiv | Implementate și verificate local (V18). Notificări deduplicate când premiul țintă sau din favorite revine în stoc ori intră într-o ofertă imediată sau programată |
 
 Fiecare recompensă nouă va avea plafon, reguli de eligibilitate și protecție la cereri simultane. Indicatorii de produs vor urmări activarea, revenirea la 7 zile și comenzile finalizate, cu date agregate.
 
@@ -101,16 +103,16 @@ Contractul administrativ pentru promoții este întărit și publicat: editări 
 
 - Editor de produse — publicat la 4 decembrie 2026. Creare și editare cu previzualizare live, imagini din biblioteca locală, activare, marcaj „nou”, tip de livrare, nivel minim și limite. Stocul se ajustează separat; versiunile vechi nu pot suprascrie modificările concurente.
 - Editor de oferte și coduri promo — publicat la 4 decembrie 2026. Oferte imediate/programate, încheiere și anulare confirmate, coduri procentuale sau fixe, plafon, minim, expirare, utilizări, activare și simularea reducerii. Filtrele și paginarea se păstrează în URL; conflictele păstrează ciorna, iar schimbarea contului elimină pagina și confirmările.
-- Notificări deduplicate la începutul ofertelor programate, cu livrare persistentă și reîncercări. Notificările actuale pentru ofertele manuale sunt declanșate la crearea cu început imediat.
+- Notificări deduplicate la începutul ofertelor programate — implementate și verificate local (V18). Workerul `ScheduledDealAlerts` marchează atomic `notified_at` la activarea ofertelor programate și trimite alerte deduplicate pentru favorite și obiective.
 - Cozi de moderare pentru recenzii și propuneri, cu motiv și istoric — publicate la 4 decembrie 2026. Secțiunea „Moderare” reunește întrebările fără răspuns, conținutul raportat și propunerile în așteptare; autorul primește motivul, iar decizia apare în jurnal.
 - Anunțuri către membri, cu previzualizare și confirmare a destinatarilor.
 - Căutare și filtrare în istoricul comenzilor, cu legături către produs — publicate la 4 decembrie 2026. Căutare după ID și numele istoric al produsului, status, livrare, perioadă și sortare; rezumate fără adrese sau vouchere.
 - Repetarea unei comenzi — publicată la 4 decembrie 2026. Previzualizare la prețurile actuale, păstrarea produselor existente în coș și confirmare legată de starea verificată. Dacă repetarea integrală nu este posibilă, coșul rămâne neschimbat; plata rămâne în checkout.
 - Rezervări de stoc cu expirare, pentru a limita blocarea inventarului.
-- Instrucțiuni de livrare specifice fiecărui premiu digital.
+- Instrucțiuni de livrare specifice fiecărui premiu digital — implementate și verificate local în detaliul comenzii și în verificatorul public de vouchere.
 - Integrare reală cu furnizorul de transport ales și actualizări verificate de status.
 - Întrebări despre produse, cu raportare, moderare și limite de publicare — publicate la 4 decembrie 2026. Răspunsurile celor care au primit premiul sunt marcate, iar ale echipei apar ca oficiale. Există voturi „util”, raportare, cel mult 5 întrebări și 20 de răspunsuri pe zi, notificări pentru autor și export GDPR.
-- Listă publică de funcții cerute și statusul deciziilor de produs.
+- Listă publică de funcții cerute și statusul deciziilor de produs — implementată și verificată local în `/comunitate` („Roadmap public de premii & decizii” cu filtre după stadiu și categorie).
 - Exporturi administrative limitate pe rol, cu jurnal și minimizarea datelor.
 
 ## Etapa 6 · Calitate, SEO și CI

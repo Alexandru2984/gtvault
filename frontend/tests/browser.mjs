@@ -234,10 +234,18 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('thead a').length === 1);
 
   await page.goto(origin + '/magazin');
+  const careerChip = page.locator('#shop-collections [data-collection="career-boost"]');
+  await careerChip.waitFor();
+  await careerChip.click();
+  await page.locator('#shop-collections [data-collection="career-boost"][aria-pressed="true"]').waitFor();
+  assert.match(page.url(), /colectie=career-boost/);
+  await page.getByRole('link', { name: 'Template CV', exact: true }).waitFor();
+  await noOverflow(page, 'shop collection filter');
   const search = page.getByRole('searchbox', { name: 'Caută în magazin' });
   await search.fill('Template CV');
   await search.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.pcard').length === 1);
+  assert.ok(!page.url().includes('colectie='), 'text search clears collection filter');
   await page.getByRole('link', { name: 'Template CV', exact: true }).click();
   await page.getByRole('heading', { name: 'Template CV', level: 1 }).waitFor();
 
@@ -249,13 +257,18 @@ try {
   assert.ok(initialHtml.includes('<title>Template CV · RewardHub</title>'));
   assert.ok(initialHtml.includes('href="https://shop.micutu.com/produs/rew-templatecv"'));
   assert.ok(initialHtml.includes('"@type":"Product"'));
+  assert.equal(initialProduct.headers()['cross-origin-opener-policy'], 'same-origin');
+  assert.equal(initialProduct.headers()['cross-origin-resource-policy'], 'same-origin');
   const refreshedProduct = await context.request.get(origin + '/produs/rew-templatecv', {
     headers: { 'If-Modified-Since': initialProduct.headers()['last-modified'] },
   });
   assert.equal(refreshedProduct.status(), 200);
   assert.notEqual(refreshedProduct.headers()['content-security-policy'], initialProduct.headers()['content-security-policy']);
   assert.match(refreshedProduct.headers()['content-security-policy'], /'nonce-[a-f0-9]{32}'/);
-  assert.ok((await (await context.request.get(origin + '/sitemap.xml')).text()).includes('/produs/rew-templatecv'));
+  const sitemapXml = await (await context.request.get(origin + '/sitemap.xml')).text();
+  assert.ok(sitemapXml.includes('/produs/rew-templatecv') && sitemapXml.includes('/trasee'));
+  const skillsHtml = await (await context.request.get(origin + '/trasee')).text();
+  assert.ok(skillsHtml.includes('<title>Arborele de Skilluri · RewardHub</title>') && skillsHtml.includes('"@type":"ItemList"'), 'static skill tracks page with structured data');
   assert.match(await page.locator('#page-jsonld').textContent(), /"BreadcrumbList"/, 'live product page publishes breadcrumbs');
   const helpHtml = await (await context.request.get(origin + '/ajutor')).text();
   assert.ok(helpHtml.includes('"@type":"FAQPage"') && helpHtml.includes('Cum funcționează sezoanele de clasament?'), 'static FAQ with structured data');
@@ -401,6 +414,7 @@ try {
   await page.getByRole('button', { name: 'Verifică voucherul', exact: true }).click();
   assert.equal((await verified).status(), 200);
   await page.getByRole('heading', { name: 'Voucher activ' }).waitFor();
+  await page.locator('.voucher-instructions').waitFor();
 
   await page.goto(origin + '/istoric');
   await page.locator('[data-f="all"][aria-pressed="true"]').waitFor();
@@ -425,7 +439,8 @@ try {
   let alternateSession;
   for (const [route, heading] of [
     ['/ajutor', 'Întrebări frecvente'], ['/confidentialitate', 'Confidențialitate'], ['/termeni', 'Reguli de utilizare'],
-    ['/wordle', /Tech Wordle/], ['/clasament', 'Clasament'], ['/bresle', 'Bresle'], ['/activitati', 'Activități'], ['/comunitate', 'Comunitate'],
+    ['/wordle', /Tech Wordle/], ['/clasament', 'Clasament'], ['/bresle', 'Bresle'], ['/activitati', 'Activități'],
+    ['/comunitate', 'Comunitate'], ['/trasee', 'Arborele de Skilluri'],
   ]) {
     assert.equal((await context.request.get(origin + route)).status(), 200);
     const challengeResponse = route === '/bresle'
@@ -479,6 +494,53 @@ try {
       await page.getByRole('tab', { name: 'Top', selected: true }).waitFor();
       await page.getByRole('tab', { name: 'Noi' }).click();
       await page.getByRole('tab', { name: 'Noi', selected: true }).waitFor();
+      await page.locator('.roadmap-card [data-status-filter="APPROVED"]').click();
+      await page.locator('.roadmap-card [data-status-filter="APPROVED"][aria-pressed="true"]').waitFor();
+      assert.match(page.url(), /status=APPROVED/);
+      await noOverflow(page, 'community roadmap filter');
+      await page.locator('.roadmap-card [data-status-filter="ALL"]').click();
+      await page.locator('.roadmap-card [data-status-filter="ALL"][aria-pressed="true"]').waitFor();
+    }
+    if (route === '/trasee') {
+      assert.match(await page.locator('#page-jsonld').textContent(), /"ItemList"/, 'live skill tracks page publishes ItemList');
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await noOverflow(page, `skill tracks at ${width}`);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator('[data-track-filter="JAVA_BACKEND"]').click();
+      await page.locator('[data-track-filter="JAVA_BACKEND"][aria-pressed="true"]').waitFor();
+      assert.match(page.url(), /track=JAVA_BACKEND/);
+      await page.locator('[data-track-filter="ALL"]').click();
+      await page.locator('[data-track-filter="ALL"][aria-pressed="true"]').waitFor();
+
+      await page.locator('[data-open-module="java-jvm-core"]').click();
+      const moduleDialog = page.getByRole('dialog');
+      await moduleDialog.locator('[data-module-dialog]').waitFor();
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await noOverflow(page, `skill module modal at ${width}`);
+        assert.ok(await moduleDialog.locator('.modal-body').evaluate((el) => el.scrollWidth <= el.clientWidth));
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const qIndex of [0, 1, 2]) {
+        await moduleDialog.locator(`[data-mod-q="${qIndex}"][data-mod-opt="0"]`).click();
+      }
+      const modSubmit = page.waitForResponse((r) => r.url().endsWith('/skills/modules/java-jvm-core/submit') && r.request().method() === 'POST');
+      await moduleDialog.locator('[data-mod-submit]').click();
+      assert.equal((await modSubmit).status(), 200);
+      await moduleDialog.locator('[data-module-footer] [data-close]').click();
+      await assert.doesNotReject(() => moduleDialog.waitFor({ state: 'detached' }));
+
+      await page.locator('#bughunter [data-bug-line="1"]').click();
+      await page.locator('#bughunter [data-bug-line="1"][aria-pressed="true"]').waitFor();
+      await page.locator('#bughunter [data-bug-fix="0"]').click();
+      await page.locator('#bughunter [data-bug-fix="0"][aria-pressed="true"]').waitFor();
+      const bugSubmit = page.waitForResponse((r) => r.url().endsWith('/skills/bug-hunter/submit') && r.request().method() === 'POST');
+      await page.locator('#bughunter [data-bug-submit]').click();
+      assert.equal((await bugSubmit).status(), 200);
+      await noOverflow(page, 'bug hunter result');
+      await page.screenshot({ path: 'test-results/browser/skills-mobile.png', fullPage: true });
     }
     if (route === '/wordle') {
       const history = page.locator('.wordle-history');
@@ -1353,7 +1415,7 @@ try {
   await mfaContext.close();
 
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed for two-factor login/enrollment/recovery, responsive navigation, valid control states, registration, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, sessions, notification preferences, leaderboard seasons, weekly guild challenges, product Q&A/moderation, admin catalog/offers/promo codes and offline recovery.');
+  console.log('Browser checks passed for two-factor login/enrollment/recovery, COOP/CORP headers, responsive navigation, valid control states, registration, shop collections, comparison, wishlist, saving goals, checkout, order search/filters/cancellation/repeat/account isolation, vouchers with instructions, CSV, daily rewards, quiz notebook/practice/account isolation, Wordle history/replay/sharing/account isolation, skill tracks/module modal/Code Bug Hunter, community roadmap, sessions, notification preferences, leaderboard seasons, weekly guild challenges, product Q&A/moderation, admin catalog/offers/promo codes and offline recovery.');
 } catch (error) {
   if (errors.length) console.error('Browser HTTP or script errors', errors);
   throw error;
