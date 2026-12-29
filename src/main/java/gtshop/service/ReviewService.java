@@ -107,7 +107,7 @@ public class ReviewService {
         String viewer = me.orElse("");
         List<ReviewView> items = jdbc.query(SELECT_VIEW + " WHERE r.reward_id = ? AND NOT r.hidden AND NOT u.banned ORDER BY "
                         + order + " LIMIT ? OFFSET ?",
-                (rs, i) -> map(rs, viewer), viewer, rewardId, pageSize + 1, pageNo * pageSize);
+                (rs, i) -> map(rs, viewer), viewer, rewardId, pageSize + 1, (long) pageNo * pageSize);
         boolean hasMore = items.size() > pageSize;
         if (hasMore) {
             items = items.subList(0, pageSize);

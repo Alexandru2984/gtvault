@@ -60,7 +60,7 @@ public class AdminAudit {
                 FROM admin_audit_log a LEFT JOIN users u ON u.id = a.admin_id
                 WHERE (CAST(? AS varchar) IS NULL OR a.target_type = ?) AND (CAST(? AS varchar) IS NULL OR a.target_id = ?)
                 ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?""",
-                targetType, targetType, targetId, targetId, n + 1, p * n);
+                targetType, targetType, targetId, targetId, n + 1, (long) p * n);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("items", rows.size() > n ? rows.subList(0, n) : rows);
         res.put("page", p);

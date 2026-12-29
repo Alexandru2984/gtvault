@@ -54,8 +54,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Taburile cu module vechi trebuie reîncărcate înainte să poată crea alte credențiale JS.
         String fetchMode = request.getHeader("Sec-Fetch-Mode");
         String transport = request.getHeader(SessionCookies.TRANSPORT_HEADER);
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        if (path.startsWith("/api/") && ("cors".equals(fetchMode) || "same-origin".equals(fetchMode))
+        String path = RateLimitInterceptor.canonicalPath(request);
+        if (path.startsWith("/api/") && fetchMode != null && !fetchMode.isBlank()
                 && !"OPTIONS".equals(request.getMethod())
                 && !"cookie".equalsIgnoreCase(transport) && !"bearer".equalsIgnoreCase(transport)) {
             response.setStatus(426);

@@ -77,7 +77,8 @@ public class MfaController {
     @RateLimit(name = "mfa-manage", limit = 10, windowSeconds = 3600)
     @Operation(summary = "Dezactivează 2FA (cere parola și un cod valid)")
     public Map<String, Object> disable(@Valid @RequestBody PasswordCodeRequest request) {
-        mfa.turnOff(currentUser.requireId(), request.password(), request.code());
+        var user = currentUser.require();
+        mfa.turnOff(user.id(), user.sessionId(), request.password(), request.code());
         return Map.of("success", true, "message", "Autentificarea în doi pași a fost dezactivată.");
     }
 
@@ -85,7 +86,8 @@ public class MfaController {
     @RateLimit(name = "mfa-manage", limit = 10, windowSeconds = 3600)
     @Operation(summary = "Înlocuiește codurile de recuperare (cere parola și un cod valid)")
     public Map<String, Object> recoveryCodes(@Valid @RequestBody PasswordCodeRequest request) {
-        var codes = mfa.newRecoveryCodes(currentUser.requireId(), request.password(), request.code());
+        var user = currentUser.require();
+        var codes = mfa.newRecoveryCodes(user.id(), user.sessionId(), request.password(), request.code());
         return Map.of("success", true, "recoveryCodes", codes, "message", "Codurile vechi nu mai sunt valabile.");
     }
 

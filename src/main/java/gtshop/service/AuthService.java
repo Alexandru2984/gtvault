@@ -222,6 +222,9 @@ public class AuthService {
         userRepository.save(user);
         sessions.revokeAll(userId);
         var issued = sessions.issue(user, userAgent, mfaVerified && mfa.isEnabled(userId), ceiling);
+        if (user.isEmailVerified()) {
+            identityMail.passwordChanged(user.getEmail());
+        }
         return AuthResponse.ok("Parola a fost schimbată. Celelalte sesiuni au fost deconectate.",
                 issued.token(), issued.expiresAt(), UserSummary.of(user));
     }

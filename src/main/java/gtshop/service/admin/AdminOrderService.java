@@ -83,7 +83,7 @@ public class AdminOrderService {
                        OR lower(u.name) LIKE ? ESCAPE '\\' OR lower(coalesce(o.shipping_name, '')) LIKE ? ESCAPE '\\'
                        OR coalesce(o.shipping_phone, '') LIKE ? ESCAPE '\\')
                 ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?""",
-                st, st, like, like, like, like, like, like, n + 1, p * n);
+                st, st, like, like, like, like, like, like, n + 1, (long) p * n);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("items", rows.size() > n ? rows.subList(0, n) : rows);
         res.put("page", p);

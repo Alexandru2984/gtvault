@@ -56,7 +56,7 @@ public class AdminUserService {
                 WHERE CAST(? AS varchar) IS NULL OR lower(u.id) LIKE ? ESCAPE '\\' OR lower(coalesce(u.email, '')) LIKE ? ESCAPE '\\'
                       OR lower(coalesce(u.name, '')) LIKE ? ESCAPE '\\' OR lower(coalesce(u.referral_code, '')) LIKE ? ESCAPE '\\'
                 ORDER BY u.created_at DESC, u.id LIMIT ? OFFSET ?""",
-                like, like, like, like, like, n + 1, p * n);
+                like, like, like, like, like, n + 1, (long) p * n);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("items", rows.size() > n ? rows.subList(0, n) : rows);
         res.put("page", p);

@@ -137,6 +137,11 @@ class BrowserSessionIntegrationTest extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("email", user.email(), "password", "Parola-Sigura-123"))))
                 .andExpect(status().is(426));
+        for (String mode : new String[] {"no-cors", "navigate", "nested-navigate"}) {
+            mvc.perform(post("/api/auth/logout").header("Sec-Fetch-Mode", mode))
+                    .andExpect(status().is(426))
+                    .andExpect(r -> assertThat(readJson(r).path("error").asText()).isEqualTo("CLIENT_UPDATE_REQUIRED"));
+        }
         mvc.perform(getAs("/api/user/me", user).header("Sec-Fetch-Mode", "cors").header("X-Session-Transport", "bearer"))
                 .andExpect(status().isOk());
     }

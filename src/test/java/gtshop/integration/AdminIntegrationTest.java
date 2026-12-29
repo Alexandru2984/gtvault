@@ -396,5 +396,13 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
         JsonNode audit = readJson(mvc.perform(getAs("/api/admin/audit?targetType=USER&targetId=" + u.id(), admin)).andReturn());
         assertThat(audit.path("items")).hasSize(3);
         assertThat(audit.at("/items/0/action").asText()).isEqualTo("USER_UNBAN");
+
+        // Paginile foarte mari nu produc overflow negativ in OFFSET PostgreSQL.
+        for (String path : new String[] {"/api/admin/users?page=100000000&size=25",
+                "/api/admin/orders?page=100000000&size=25", "/api/admin/audit?page=100000000&size=50"}) {
+            mvc.perform(getAs(path, admin)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items").isEmpty())
+                    .andExpect(jsonPath("$.hasMore").value(false));
+        }
     }
 }

@@ -75,17 +75,21 @@ public class MfaService {
     }
 
     @Transactional
-    public void turnOff(String userId, String password, String code) {
+    public void turnOff(String userId, String sessionId, String password, String code) {
         UserProfile locked = lockWithPassword(userId, password);
         disable(locked, code);
-        sessions.clearMfa(userId);
+        sessions.clearMfa(userId, sessionId);
         notifications.notify(userId, "SECURITY", "Autentificarea în doi pași a fost dezactivată",
-                "Dacă nu ai făcut tu această schimbare, schimbă parola și activează din nou verificarea.", "⚠️", "#/profil");
+                "Dacă nu ai făcut tu această schimbare, schimbă parola și activează din nou verificarea. Celelalte sesiuni au fost închise.", "⚠️", "#/profil");
     }
 
     @Transactional
-    public List<String> newRecoveryCodes(String userId, String password, String code) {
-        return regenerate(lockWithPassword(userId, password), code);
+    public List<String> newRecoveryCodes(String userId, String sessionId, String password, String code) {
+        List<String> codes = regenerate(lockWithPassword(userId, password), code);
+        if (sessionId != null) {
+            sessions.revokeOthers(userId, sessionId);
+        }
+        return codes;
     }
 
     private UserProfile lockWithPassword(String userId, String password) {

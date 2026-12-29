@@ -137,7 +137,20 @@ public class SessionService {
     /** Dupa dezactivarea 2FA nicio sesiune nu mai este considerata confirmata cu al doilea factor. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void clearMfa(String userId) {
+        clearMfa(userId, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void clearMfa(String userId, String keepSessionId) {
         jdbc.update("UPDATE user_sessions SET mfa_at = NULL WHERE user_id = ?", userId);
+        if (keepSessionId != null) {
+            revokeOthers(userId, keepSessionId);
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void revokeOthers(String userId, String keepSessionId) {
+        jdbc.update("DELETE FROM user_sessions WHERE user_id = ? AND id <> ?", userId, keepSessionId);
     }
 
     @Transactional(readOnly = true)

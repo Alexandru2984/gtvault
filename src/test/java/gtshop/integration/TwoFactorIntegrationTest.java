@@ -134,9 +134,13 @@ class TwoFactorIntegrationTest extends AbstractIntegrationTest {
 
         mvc.perform(postJson("/api/auth/mfa/recovery-codes", session, Map.of("password", PASSWORD, "code", "123")))
                 .andExpect(status().isBadRequest());
+        TestUser secondDevice = verified(e.user(), login(e.user().email()).path("challenge").asText(), e.recoveryCodes().get(4));
+        mvc.perform(getAs("/api/user/me", secondDevice)).andExpect(status().isOk());
         JsonNode fresh = readJson(mvc.perform(postJson("/api/auth/mfa/recovery-codes", session,
                 Map.of("password", PASSWORD, "code", code(e.secret())))).andExpect(status().isOk()).andReturn());
         assertThat(fresh.path("recoveryCodes")).hasSize(10);
+        // Rotirea codurilor de recuperare inchide celelalte sesiuni active.
+        mvc.perform(getAs("/api/user/me", secondDevice)).andExpect(status().isUnauthorized());
         mvc.perform(getAs("/api/auth/mfa", session)).andExpect(jsonPath("$.recoveryCodesLeft").value(10));
         // Codurile vechi nefolosite nu mai sunt valabile.
         mvc.perform(postJson("/api/auth/mfa/verify", null,
@@ -217,10 +221,18 @@ class TwoFactorIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(getAs("/api/admin/stats", afterChange)).andExpect(status().isOk());
 
         clock.advance(Duration.ofSeconds(30));
+        TestUser extraAdminSession = verified(admin,
+                readJson(mvc.perform(postJson("/api/auth/login", null, Map.of("email", admin.email(), "password", "Alta-Fraza-Lunga-77")))
+                        .andExpect(status().isOk()).andReturn()).path("challenge").asText(),
+                code(e.secret()));
+        mvc.perform(getAs("/api/admin/stats", extraAdminSession)).andExpect(status().isOk());
+        clock.advance(Duration.ofSeconds(30));
         mvc.perform(postJson("/api/auth/mfa/disable", afterChange, Map.of("password", PASSWORD, "code", code(e.secret()))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("WRONG_PASSWORD"));
         mvc.perform(postJson("/api/auth/mfa/disable", afterChange, Map.of("password", "Alta-Fraza-Lunga-77", "code", code(e.secret()))))
                 .andExpect(status().isOk());
+        // Dezactivarea 2FA inchide celelalte sesiuni si elimina dreptul administrativ pe sesiunea curenta.
+        mvc.perform(getAs("/api/user/me", extraAdminSession)).andExpect(status().isUnauthorized());
         mvc.perform(getAs("/api/admin/stats", afterChange)).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("ADMIN_MFA_REQUIRED"));
         // Fara 2FA, autentificarea emite direct tokenul, dar fara drepturi administrative.
