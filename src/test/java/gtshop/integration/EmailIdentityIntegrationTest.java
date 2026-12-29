@@ -39,8 +39,23 @@ class EmailIdentityIntegrationTest extends AbstractIntegrationTest {
         }
         mvc.perform(getAs("/api/user/me",user)).andExpect(status().isOk()).andExpect(jsonPath("$.emailVerified").value(false));
         mvc.perform(postJson("/api/user/profile",user,Map.of("name","Still My Account"))).andExpect(status().isOk());
+        jdbc.update("INSERT INTO notifications (id, user_id, type, title, created_at) VALUES (?, ?, 'SYSTEM', 'Alerta', now())",
+                "ntf-unv-" + user.id(), user.id());
+        mvc.perform(postJson("/api/notifications/read-all",user,null)).andExpect(status().isOk());
+        // Comenzile fizice vechi (dinaintea V16) pot fi anulate chiar înainte de confirmarea emailului, fara cheltuirea AP.
+        String oldOrder = "ORD-OLD" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        jdbc.update("INSERT INTO orders (id, user_id, status, subtotal, total, requires_shipping, created_at, updated_at) VALUES (?, ?, 'PLACED', 200, 200, true, now(), now())",
+                oldOrder, user.id());
+        jdbc.update("INSERT INTO purchase_records (id, order_id, user_id, reward_id, reward_name, quantity, unit_price, points_spent, status, purchase_date, fulfillment) VALUES (?, ?, ?, 'rew-sticker', 'Sticker', 1, 200, 200, 'PLACED', now(), 'PHYSICAL')",
+                "pur-old-" + user.id(), oldOrder, user.id());
+        mvc.perform(postJson("/api/orders/" + oldOrder + "/cancel",user,null)).andExpect(status().isOk());
+        assertThat(points(user)).isEqualTo(2700);
+        // Semicolon-urile sunt respinse de firewall (400), iar rutele cu AP raman blocate (403).
+        mvc.perform(postJson("/api/gamification;x=1/daily-claim",user,Map.of())).andExpect(status().isBadRequest());
+        mvc.perform(postJson("/api/gamification/daily-claim",user,Map.of())).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("EMAIL_UNVERIFIED"));
         user=verifyEmail(user);
-        assertThat(points(user)).isEqualTo(3500);
+        assertThat(points(user)).isEqualTo(3700);
         mvc.perform(postJson("/api/gamification/daily-claim",user,null)).andExpect(status().isOk());
     }
 

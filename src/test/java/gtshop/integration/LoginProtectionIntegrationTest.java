@@ -30,6 +30,9 @@ class LoginProtectionIntegrationTest extends AbstractIntegrationTest {
         // Variantele de scriere ale aceluiasi email impart contorul.
         login(" " + user.email().toUpperCase() + " ", "Parola-Sigura-123", "198.51.100.10")
                 .andExpect(status().isTooManyRequests());
+        // Caracterele de control ASCII si spatiile Unicode nu pot ocoli limitarea per cont.
+        login("\u0001\u0007" + user.email() + "\u001b\u00a0", "Parola-Sigura-123", "198.51.100.10")
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.error").value("LOGIN_THROTTLED"));
         // Aceeasi retea IPv6 /64 este tratata ca o singura sursa.
         for (int i = 0; i < 5; i++) {
             login(user.email(), "gresita-gresita", "2001:db8:aa:1::" + (i + 1)).andExpect(status().isUnauthorized());
@@ -86,6 +89,20 @@ class LoginProtectionIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(postJson("/api/auth/password", user,
                         Map.of("currentPassword", "Parola-Sigura-123", "newPassword", "Nou-" + local + "-9")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("WEAK_PASSWORD"));
+    }
+
+    @Test
+    void controlCharacterPrefixesCannotBypassDistributedAccountThrottle() throws Exception {
+        TestUser user = register();
+        for (int source = 0; source < 6; source++) {
+            for (int i = 0; i < 5; i++) {
+                char ctrl = (char) (1 + ((source + i) % 8));
+                login(ctrl + user.email() + "\u001b", "gresita-gresita", "198.51.100." + (100 + source))
+                        .andExpect(status().isUnauthorized());
+            }
+        }
+        login(user.email(), "Parola-Sigura-123", "203.0.113.99")
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.error").value("LOGIN_THROTTLED"));
     }
 
     @Test

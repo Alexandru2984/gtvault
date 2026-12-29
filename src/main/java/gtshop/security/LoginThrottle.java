@@ -60,7 +60,7 @@ public class LoginThrottle {
     }
 
     static String accountKey(String email) {
-        String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+        String normalized = gtshop.util.InputSanitizer.trimEmail(email).toLowerCase(Locale.ROOT);
         if (normalized.length() > 320) {
             normalized = normalized.substring(0, 320);
         }

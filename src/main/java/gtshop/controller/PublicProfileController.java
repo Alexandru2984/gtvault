@@ -1,6 +1,7 @@
 package gtshop.controller;
 
 import gtshop.security.CurrentUser;
+import gtshop.security.RateLimit;
 import gtshop.service.ProfileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +24,7 @@ public class PublicProfileController {
     }
 
     @GetMapping("/{id}")
+    @RateLimit(name = "public-profile", limit = 60, windowSeconds = 60, scope = RateLimit.Scope.IP)
     @Operation(summary = "Profilul public al unui membru (fără date private)")
     public Map<String, Object> profile(@PathVariable String id) {
         return profiles.publicProfile(id, currentUser.optionalId());

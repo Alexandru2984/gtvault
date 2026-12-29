@@ -126,26 +126,26 @@ public class AuthService {
         UserProfile user = userRepository.findByEmail(email).orElse(null);
         if (user == null || user.getPassword() == null || user.getPassword().isBlank()) {
             passwordEncoder.matches(password == null ? "" : password, dummyHash);
-            throw failed(rawEmail, clientIp);
+            throw failed(email, clientIp);
         }
         // Reîncărcăm sub blocare înainte de verificare, inclusiv pentru conturile suspendate.
         // Astfel o schimbare concurentă de parolă nu permite emiterea unei sesiuni cu parola veche.
         user = wallet.lockForAdmin(user.getId());
         // Încercările care au așteptat blocarea trebuie să respecte și eșecurile apărute între timp.
-        requireLoginCapacity(rawEmail, clientIp);
+        requireLoginCapacity(email, clientIp);
         if (!passwordEncoder.matches(password == null ? "" : password, user.getPassword())) {
-            throw failed(rawEmail, clientIp);
+            throw failed(email, clientIp);
         }
         if (user.isBanned()) {
             throw ApiException.forbidden("Contul este suspendat. Contactează echipa Generația Tech.");
         }
         if (mfa.isEnabled(user.getId())) {
             // Parola este corecta, dar sesiunea se emite numai dupa al doilea factor.
-            String challenge = challenges.create(user.getId(), user.getTokenVersion(), rawEmail)
+            String challenge = challenges.create(user.getId(), user.getTokenVersion(), email)
                     .orElseThrow(() -> ApiException.tooManyRequests("Prea multe autentificări în curs. Încearcă din nou."));
             return AuthResponse.mfa(challenge);
         }
-        throttle.success(rawEmail, clientIp);
+        throttle.success(email, clientIp);
         var issued = sessions.issue(user, userAgent);
         return AuthResponse.ok("Autentificare reușită!", issued.token(), issued.expiresAt(), UserSummary.of(user));
     }

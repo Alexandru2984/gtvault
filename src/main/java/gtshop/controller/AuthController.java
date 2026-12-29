@@ -102,6 +102,7 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @RateLimit(name = "logout", limit = 30, windowSeconds = 60)
     @Operation(summary = "Revocă sesiunea curentă pe server")
     public Map<String, Object> logout(HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) {
         var user = currentUser.require();

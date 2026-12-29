@@ -30,6 +30,7 @@ public class ProposalController {
     public record NewProposal(String title, String category, String description) {}
 
     @GetMapping
+    @RateLimit(name = "proposals-read", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
     @Operation(summary = "Lista propunerilor (sort = top | new)")
     public List<Map<String, Object>> list(@RequestParam(defaultValue = "top") String sort) {
         return proposals.list(currentUser.optionalId(), sort);

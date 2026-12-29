@@ -46,18 +46,21 @@ public class NotificationController {
     }
 
     @GetMapping
+    @RateLimit(name = "notifications-read", limit = 120, windowSeconds = 60)
     @Operation(summary = "Ultimele notificări și numărul celor necitite")
     public Map<String, Object> list(@RequestParam(defaultValue = "20") int limit) {
         return notifications.list(currentUser.requireId(), limit);
     }
 
     @GetMapping("/unread-count")
+    @RateLimit(name = "notifications-read", limit = 120, windowSeconds = 60)
     @Operation(summary = "Numărul notificărilor necitite (pentru badge-ul din meniu)")
     public Map<String, Object> unread() {
         return Map.of("unread", notifications.unreadCount(currentUser.requireId()));
     }
 
     @PostMapping("/read-all")
+    @RateLimit(name = "notifications-write", limit = 60, windowSeconds = 60)
     @Operation(summary = "Marchează toate notificările ca citite")
     public Map<String, Object> readAll() {
         String id = currentUser.requireId();
@@ -66,6 +69,7 @@ public class NotificationController {
     }
 
     @PostMapping("/{id}/read")
+    @RateLimit(name = "notifications-write", limit = 60, windowSeconds = 60)
     @Operation(summary = "Marchează o notificare ca citită")
     public Map<String, Object> read(@PathVariable String id) {
         String userId = currentUser.requireId();
@@ -74,6 +78,7 @@ public class NotificationController {
     }
 
     @DeleteMapping("/{id}")
+    @RateLimit(name = "notifications-write", limit = 60, windowSeconds = 60)
     @Operation(summary = "Șterge o notificare")
     public Map<String, Object> delete(@PathVariable String id) {
         String userId = currentUser.requireId();
@@ -82,6 +87,7 @@ public class NotificationController {
     }
 
     @DeleteMapping
+    @RateLimit(name = "notifications-write", limit = 60, windowSeconds = 60)
     @Operation(summary = "Șterge toate notificările")
     public Map<String, Object> clear() {
         notifications.clear(currentUser.requireId());

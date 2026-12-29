@@ -366,6 +366,11 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
         adminPost("/api/admin/users/" + u.id() + "/points", Map.of("amount", 500, "reason", "Premiu concurs"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.newBalance").value(balance + 500));
         assertThat(xp(u)).isEqualTo(xp);
+        // Administratorul poate corecta in minus si soldul unui cont neconfirmat (ex: abuz sau migrare).
+        TestUser unverifiedUser = registerUnverified(uniqueEmail(), "Neconfirmat Admin", null);
+        setPoints(unverifiedUser, 800);
+        adminPost("/api/admin/users/" + unverifiedUser.id() + "/points", Map.of("amount", -300, "reason", "Corecție sold migrat"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.newBalance").value(500));
         adminPost("/api/admin/users/" + u.id() + "/points", Map.of("amount", -1_000_000, "reason", "Corecție"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INSUFFICIENT_POINTS"));
         assertThat(notifications(u, "ACCOUNT")).isEqualTo(1);

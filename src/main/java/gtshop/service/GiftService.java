@@ -57,7 +57,7 @@ public class GiftService {
         if (r.toUpperCase(Locale.ROOT).startsWith("GT-")) {
             found = userRepository.findByReferralCode(r.toUpperCase(Locale.ROOT));
         } else if (r.startsWith("user-")) {
-            found = userRepository.findById(r);
+            found = userRepository.findById(r).filter(UserProfile::isPublicProfile);
         } else {
             throw ApiException.badRequest("Folosește codul GT al prietenului (de forma GT-XXXXXX).");
         }
@@ -70,8 +70,12 @@ public class GiftService {
         if (r.getId().equals(senderId)) {
             throw ApiException.badRequest("Nu îți poți trimite un cadou ție însuți.");
         }
-        return Map.of("id", r.getId(), "name", r.getName(), "avatar", AvatarCatalog.safe(r.getAvatar()),
-                "guildId", r.getGuildId() == null ? "JAVA_KNIGHTS" : r.getGuildId());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", r.isPublicProfile() ? r.getId() : null);
+        out.put("name", r.isPublicProfile() ? r.getName() : AccountService.firstName(r.getName()));
+        out.put("avatar", AvatarCatalog.safe(r.getAvatar()));
+        out.put("guildId", r.getGuildId() == null ? "JAVA_KNIGHTS" : r.getGuildId());
+        return out;
     }
 
     @Transactional(readOnly = true)
@@ -124,6 +128,10 @@ public class GiftService {
         String problem = eligibilityProblem(sender);
         if (problem != null) {
             throw new ApiException(HttpStatus.FORBIDDEN, "GIFT_NOT_ALLOWED", problem);
+        }
+        if (!recipient.isEmailVerified()) {
+            throw new ApiException(HttpStatus.CONFLICT, "RECIPIENT_UNVERIFIED",
+                    "Destinatarul trebuie să își confirme adresa de email înainte de a primi cadouri în AP.");
         }
         counters.consume(senderId, GIFT_COUNT, 1, Economy.GIFT_DAILY_COUNT,
                 "Poți trimite cel mult " + Economy.GIFT_DAILY_COUNT + " cadouri pe zi.");

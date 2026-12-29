@@ -59,9 +59,10 @@ public class ProposalService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list(Optional<String> currentUserId, String sort) {
+        var limit = org.springframework.data.domain.PageRequest.of(0, 200);
         List<RewardProposal> list = "new".equalsIgnoreCase(sort)
-                ? proposals.findAllByOrderByCreatedAtDesc()
-                : proposals.findAllByOrderByVotesCountDescCreatedAtDesc();
+                ? proposals.findPublicNewest(limit)
+                : proposals.findPublicTop(limit);
         Set<String> voted = currentUserId.map(id -> (Set<String>) new HashSet<>(votes.findActiveProposalIdsByUser(id)))
                 .orElse(Set.of());
         return list.stream().map(p -> view(p, voted.contains(p.getId()), currentUserId.orElse(null))).toList();
@@ -153,9 +154,15 @@ public class ProposalService {
     }
 
     private Map<String, Object> view(RewardProposal p, boolean hasVoted, String currentUserId) {
+        boolean isMine = currentUserId != null && p.getUser() != null && currentUserId.equals(p.getUser().getId());
+        boolean publicAuthor = p.getUser() != null && p.getUser().isPublicProfile();
+        String authorName = (isMine || publicAuthor)
+                ? (p.getUser() != null && p.getUser().getName() != null ? p.getUser().getName() : p.getAuthorName())
+                : "Un membru";
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", p.getId());
-        m.put("authorName", p.getAuthorName());
+        m.put("authorId", publicAuthor ? p.getUser().getId() : null);
+        m.put("authorName", authorName);
         m.put("title", p.getTitle());
         m.put("category", p.getCategory());
         m.put("description", p.getDescription());
@@ -164,7 +171,7 @@ public class ProposalService {
         m.put("adminNote", p.getAdminNote());
         m.put("createdAt", p.getCreatedAt());
         m.put("hasVoted", hasVoted);
-        m.put("isMine", currentUserId != null && p.getUser() != null && currentUserId.equals(p.getUser().getId()));
+        m.put("isMine", isMine);
         return m;
     }
 }

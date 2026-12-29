@@ -83,7 +83,7 @@ public class WalletService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public PointTransaction debit(UserProfile lockedUser, int amount, TxType type, String description) {
-        requireVerified(lockedUser);
+        if (type != TxType.ADMIN_ADJUSTMENT) requireVerified(lockedUser);
         if (amount <= 0) {
             throw new IllegalArgumentException("Debitul trebuie sa fie pozitiv");
         }

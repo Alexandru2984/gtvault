@@ -1,5 +1,6 @@
 package gtshop.controller;
 
+import gtshop.security.RateLimit;
 import gtshop.service.CommunityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,12 +22,14 @@ public class CommunityController {
     }
 
     @GetMapping("/activity")
+    @RateLimit(name = "community-public", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
     @Operation(summary = "Feed-ul live al comunității (comenzile apar anonim)")
     public List<CommunityService.FeedItem> activity(@RequestParam(defaultValue = "20") int limit) {
         return community.activity(limit);
     }
 
     @GetMapping("/stats")
+    @RateLimit(name = "community-public", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
     @Operation(summary = "Statistici publice pentru prima pagină")
     public Map<String, Object> stats() {
         return community.stats();

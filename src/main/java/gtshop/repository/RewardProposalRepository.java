@@ -16,6 +16,12 @@ public interface RewardProposalRepository extends JpaRepository<RewardProposal, 
 
     List<RewardProposal> findAllByOrderByCreatedAtDesc();
 
+    @Query("select p from RewardProposal p join fetch p.user u where u.banned = false order by p.votesCount desc, p.createdAt desc")
+    List<RewardProposal> findPublicTop(org.springframework.data.domain.Pageable pageable);
+
+    @Query("select p from RewardProposal p join fetch p.user u where u.banned = false order by p.createdAt desc")
+    List<RewardProposal> findPublicNewest(org.springframework.data.domain.Pageable pageable);
+
     long countByUserId(String userId);
 
     @Query("select count(p) > 0 from RewardProposal p where lower(p.title) = lower(:title) and p.status <> 'REJECTED'")

@@ -110,6 +110,32 @@ class CommunityIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("VOTING_CLOSED"));
     }
 
+    @Test
+    void proposalsRespectPrivateProfilesAndHideSuspendedAuthors() throws Exception {
+        TestUser shy = register();
+        mvc.perform(postJson("/api/user/me", shy, Map.of("name", "Nume Privat Secret", "publicProfile", false)))
+                .andExpect(status().isOk());
+        String shyProposal = readJson(mvc.perform(postJson("/api/proposals", shy, proposal(uniqueTitle()))).andExpect(status().isOk()).andReturn())
+                .at("/proposal/id").asText();
+
+        TestUser viewer = register();
+        JsonNode publicList = readJson(mvc.perform(getAs("/api/proposals", viewer)).andExpect(status().isOk()).andReturn());
+        assertThat(publicList).filteredOn(p -> shyProposal.equals(p.path("id").asText()))
+                .singleElement().satisfies(p -> {
+                    assertThat(p.path("authorName").asText()).isEqualTo("Un membru");
+                    assertThat(p.path("authorId").isNull()).isTrue();
+                });
+        // Autorul își vede propriul nume la isMine=true.
+        JsonNode ownList = readJson(mvc.perform(getAs("/api/proposals", shy)).andExpect(status().isOk()).andReturn());
+        assertThat(ownList).filteredOn(p -> shyProposal.equals(p.path("id").asText()))
+                .singleElement().satisfies(p -> assertThat(p.path("authorName").asText()).isEqualTo("Nume Privat Secret"));
+
+        // Conturile suspendate dispar din lista publică de propuneri.
+        jdbc.update("update users set banned = true where id = ?", shy.id());
+        JsonNode afterBan = readJson(mvc.perform(getAs("/api/proposals", viewer)).andExpect(status().isOk()).andReturn());
+        assertThat(afterBan.toString()).doesNotContain(shyProposal);
+    }
+
     // ------------------------------------------------------------------ cadouri
 
     @Test
@@ -138,6 +164,19 @@ class CommunityIntegrationTest extends AbstractIntegrationTest {
         assertThat(xp(friend)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from notifications where user_id = ? and type = 'GIFT'",
                 Integer.class, friend.id())).isEqualTo(1);
+
+        // Profilurile private nu expun ID-ul intern prin previzualizarea cadoului, iar destinatarii neconfirmati primesc cod dedicat.
+        TestUser privateFriend = register();
+        mvc.perform(postJson("/api/user/me", privateFriend, Map.of("name", "Elena Privata", "publicProfile", false))).andExpect(status().isOk());
+        JsonNode preview = readJson(mvc.perform(getAs("/api/user/gift/recipient?code=" + privateFriend.referralCode(), sender))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(preview.path("id").isNull()).isTrue();
+        assertThat(preview.path("name").asText()).isEqualTo("Elena");
+        mvc.perform(getAs("/api/user/gift/recipient?code=" + privateFriend.id(), sender)).andExpect(status().isNotFound());
+
+        TestUser unverifiedFriend = registerUnverified(uniqueEmail(), "Prieten Neconfirmat", null);
+        mvc.perform(postJson("/api/user/gift", sender, Map.of("recipient", unverifiedFriend.referralCode(), "amount", 50)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("RECIPIENT_UNVERIFIED"));
     }
 
     @Test

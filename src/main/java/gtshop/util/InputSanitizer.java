@@ -18,11 +18,30 @@ public final class InputSanitizer {
     private InputSanitizer() {
     }
 
+    public static String trimEmail(String email) {
+        if (email == null) {
+            return "";
+        }
+        int start = 0;
+        int end = email.length();
+        while (start < end && isTrimChar(email.charAt(start))) {
+            start++;
+        }
+        while (end > start && isTrimChar(email.charAt(end - 1))) {
+            end--;
+        }
+        return email.substring(start, end);
+    }
+
+    private static boolean isTrimChar(char c) {
+        return c <= 0x20 || Character.isWhitespace(c) || Character.isSpaceChar(c);
+    }
+
     public static String normalizeEmail(String email) {
         if (email == null) {
             throw ApiException.badRequest("Email-ul este obligatoriu.");
         }
-        String e = email.trim().toLowerCase(Locale.ROOT);
+        String e = trimEmail(email).toLowerCase(Locale.ROOT);
         if (e.length() > 254 || !EMAIL.matcher(e).matches()) {
             throw ApiException.badRequest("Adresa de email nu este validă.");
         }

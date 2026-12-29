@@ -105,8 +105,8 @@ public class CommunityService {
         r.put("activeToday", count("SELECT count(*) FROM users WHERE NOT banned AND last_daily_claim_date = ?", time.todayIso()));
         r.put("ordersThisWeek", count("SELECT count(*) FROM orders WHERE status <> 'CANCELLED' AND created_at > ?",
                 Timestamp.from(weekAgo)));
-        r.put("reviews", count("SELECT count(*) FROM product_reviews WHERE NOT hidden"));
-        Double avg = jdbc.queryForObject("SELECT avg(rating) FROM product_reviews WHERE NOT hidden", Double.class);
+        r.put("reviews", count("SELECT count(*) FROM product_reviews r JOIN users u ON u.id = r.user_id WHERE NOT r.hidden AND NOT u.banned"));
+        Double avg = jdbc.queryForObject("SELECT avg(r.rating) FROM product_reviews r JOIN users u ON u.id = r.user_id WHERE NOT r.hidden AND NOT u.banned", Double.class);
         r.put("averageRating", avg == null ? null : CatalogStats.round1(avg));
         r.put("xpEarnedThisWeek", count("SELECT coalesce(sum(amount), 0) FROM point_transactions WHERE amount > 0 AND created_at > ? AND type IN ("
                 + XP_IN + ")", Timestamp.from(weekAgo)));
