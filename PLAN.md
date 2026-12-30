@@ -1,8 +1,12 @@
 # Plan de produs RewardHub
 
-Actualizat la 29 decembrie 2026.
+Updated 30 December 2026.
 
 ## Starea verificată
+
+The local 30 December release adds four work packages. Dependency updates and automated accessibility, asset-budget and multi-browser checks (`9d438d5`), weekly technical sprints, architecture labs, SVG certificates, Tech Duels and quiz resources (V19, `5a7ffb3`), targeted announcements, activity-based reward eligibility, AP ledger checks and administrative CSV export (V20, `2f4f9a0`), and AP ledger monitoring with optional deduplicated Resend alerts (`f93a331`). Production deployment requires owner-controlled publication and CI for the exact revision.
+
+Verification also produced `eb0f65e` for the minimatch dependency fix and `51e27df` for authenticated CSV downloads, formula escaping, announcement confirmation, activity-day time-zone consistency, mobile duel layout and keyboard focus. The complete backend suite passed 319 tests, the affected backend classes passed 35 additional tests after remediation, frontend and tooling checks passed 19 and two tests respectively, and the systemd operations rehearsal passed 23 backup and 19 health checks. Chromium workflows through isolated nginx and Firefox/WebKit smoke checks passed, including keyboard navigation, modal focus, and the new administrative and gamification flows. Details are in [SECURITY-AUDIT.md](SECURITY-AUDIT.md).
 
 Etapa locală din 29 decembrie 2026 completează traseele tehnice interactive (**Arborele de Skilluri** pe `/trasee` cu 4 specializări × 3 trepte și provocarea zilnică **Code Bug Hunter**, schema `V17`), colecțiile tematice de premii și recomandările explicate transparent în magazin, alertele deduplicate la pornirea ofertelor programate și pentru obiectivele de economisire (schema `V18`), instrucțiunile de utilizare specifice fiecărui premiu digital și roadmap-ul public al propunerilor din `/comunitate`, împreună cu remedierile de securitate `SEC-42`–`SEC-47` (canonizarea limitării la login, reguli de portofel/notificări/anulare pentru conturi neconfirmate, confidențialitatea autorilor/destinatarilor cu profil privat, eliminarea overflow-ului de paginare, headerele nginx `COOP`/`CORP`, actualizarea Tomcat la `11.0.30` și dezactivarea decompresiei/JWE în `JwtTokenProvider`). Verificarea locală completă a trecut 313 teste backend pe PostgreSQL 18.6, 17 teste unitare frontend, 2 teste de tooling, 55 de module ES, 22 de pagini SEO statice și suita completă E2E Chromium prin nginx la 320–1440 px, fără modificarea serviciului live sau `git push`.
 
@@ -70,7 +74,7 @@ Comparația, exportul CSV și verificatorul public au fost adăugate în aceast�
 3. MFA pentru administratori, cu coduri de recuperare și jurnal de modificări — publicată la 4 decembrie 2026. TOTP pentru orice cont, 10 coduri de recuperare de unică folosință, secret criptat, iar API-ul de administrare cere o sesiune confirmată cu codul.
 4. Listă de sesiuni și revocare individuală, inclusiv data ultimei utilizări — publicate și verificate. Logout-ul revocă tokenul pe server. Maximum 10 sesiuni active per cont.
 5. Sesiune în cookie HttpOnly, împreună cu CSRF și SameSite=Strict — publicată și verificată la 5 decembrie 2026 (`9986ddc`). Transportul API Bearer este separat, credencialul vechi din browser este eliminat, iar schimbarea contului între taburi este verificată pe server și client. Limitele administrative de 8 ore și 15 minute fără activitate sunt publicate ca `3d05e2d` și verificate la 5 decembrie. Rotațiile păstrează limita absolută; interfața elimină datele private la expirare.
-6. Verificarea eligibilității pentru premii costisitoare și recomandări, după activitate reală.
+6. Reward eligibility by earned XP and distinct days with positive XP-earning transactions is implemented locally in V20. Pricing and checkout both enforce the configured thresholds.
 7. Invitații cu limite configurabile și istoric de acordare a bonusurilor.
 8. Migrarea la Spring Boot 4.1.3 cu suport OSS activ — publicată și verificată la 5 decembrie 2026 (`b3f6281`), împreună cu Jackson 3, Security 7, Tomcat 11 și Flyway 12. Cele trei excepții Spring au fost eliminate. Upgrade-ul/revenirea au fost repetate cu date sintetice, inclusiv JWT/MFA. Cele 37 de tabele și istoricul Flyway au rămas identice la publicare; schema rămâne V15.
 
@@ -81,10 +85,12 @@ Serviciul de email și regulile pentru acordarea premiilor vor fi alese înainte
 | Funcție | Comportament propus |
 | --- | --- |
 | Obiectiv de economisire | Implementat și verificat. Premiu țintă pe server, estimare prin calculul checkout, progres AP și o alertă per selecție când devine eligibil |
-| Provocări săptămânale | Obiective cu început și sfârșit, progres verificat și o singură revendicare |
+| Weekly technical sprints | Implemented locally in V19. Rotating weekly objectives, server-derived progress and one 180 AP claim per member per week |
 | Sezoane de clasament | Publicate la 4 decembrie 2026. Luni calendaristice (ora României), top 10 după XP-ul lunii, minimum 300 XP, premii de 500/300/200/100 AP fără XP suplimentar, arhivă publică, numărătoare inversă și podiumuri pe profil |
 | Trasee de învățare | Implementate și verificate local (V17). Arbore de Skilluri pe Java, Frontend, Python și DevOps (12 module pe 3 trepte secvențiale + bonus de finalizare a traseului) și provocarea zilnică Code Bug Hunter |
-| Explicații după quiz | Caiet privat publicat la 4 decembrie 2026: întrebări și alegeri salvate, filtre pe categorie și greșeli, statistici și recapitulare interactivă fără AP. Resursele autorilor rămân de adăugat |
+| Explicații după quiz | Caiet privat publicat la 4 decembrie 2026: întrebări și alegeri salvate, filtre pe categorie și greșeli, statistici și recapitulare interactivă fără AP. Curated learning resources are included locally in V19 |
+| Architecture labs and certificates | V19 adds system-design cases unlocked by the first completed module, a one-time 120 AP reward per completed lab and downloadable SVG certificates based on current track progress |
+| Technical duels | V19 adds asynchronous challenges with five technical questions and capped rewards (two rewarded duels per day) |
 | Istoric Wordle | Publicat la 4 decembrie 2026. Paginare, filtre, replay pentru rundele încheiate și distribuire cu scor și grilă fără litere |
 | Provocări de breaslă | Publicate la 4 decembrie 2026. Un obiectiv săptămânal rotit (XP, quiz-uri, Wordle, zile de prezență, misiuni), cu țintă după membrii activi. Contribuția rămâne la breasla din momentul câștigului. Membrii cu contribuție minimă primesc 150 AP dacă breasla atinge ținta, cel mult un premiu pe săptămână |
 | Preferințe de notificare | Implementată selectarea a cinci categorii de alerte în aplicație. Agregarea periodică rămâne de evaluat |
@@ -105,7 +111,7 @@ Contractul administrativ pentru promoții este întărit și publicat: editări 
 - Editor de oferte și coduri promo — publicat la 4 decembrie 2026. Oferte imediate/programate, încheiere și anulare confirmate, coduri procentuale sau fixe, plafon, minim, expirare, utilizări, activare și simularea reducerii. Filtrele și paginarea se păstrează în URL; conflictele păstrează ciorna, iar schimbarea contului elimină pagina și confirmările.
 - Notificări deduplicate la începutul ofertelor programate — implementate și verificate local (V18). Workerul `ScheduledDealAlerts` marchează atomic `notified_at` la activarea ofertelor programate și trimite alerte deduplicate pentru favorite și obiective.
 - Cozi de moderare pentru recenzii și propuneri, cu motiv și istoric — publicate la 4 decembrie 2026. Secțiunea „Moderare” reunește întrebările fără răspuns, conținutul raportat și propunerile în așteptare; autorul primește motivul, iar decizia apare în jurnal.
-- Anunțuri către membri, cu previzualizare și confirmare a destinatarilor.
+- Targeted member announcements implemented locally in V20, with guild, minimum tier and email-verification filters, preview of the recipient count, confirmation, in-app delivery and audited history.
 - Căutare și filtrare în istoricul comenzilor, cu legături către produs — publicate la 4 decembrie 2026. Căutare după ID și numele istoric al produsului, status, livrare, perioadă și sortare; rezumate fără adrese sau vouchere.
 - Repetarea unei comenzi — publicată la 4 decembrie 2026. Previzualizare la prețurile actuale, păstrarea produselor existente în coș și confirmare legată de starea verificată. Dacă repetarea integrală nu este posibilă, coșul rămâne neschimbat; plata rămâne în checkout.
 - Rezervări de stoc cu expirare, pentru a limita blocarea inventarului.
@@ -113,7 +119,7 @@ Contractul administrativ pentru promoții este întărit și publicat: editări 
 - Integrare reală cu furnizorul de transport ales și actualizări verificate de status.
 - Întrebări despre produse, cu raportare, moderare și limite de publicare — publicate la 4 decembrie 2026. Răspunsurile celor care au primit premiul sunt marcate, iar ale echipei apar ca oficiale. Există voturi „util”, raportare, cel mult 5 întrebări și 20 de răspunsuri pe zi, notificări pentru autor și export GDPR.
 - Listă publică de funcții cerute și statusul deciziilor de produs — implementată și verificată local în `/comunitate` („Roadmap public de premii & decizii” cu filtre după stadiu și categorie).
-- Exporturi administrative limitate pe rol, cu jurnal și minimizarea datelor.
+- Administrative order CSV implemented locally in V20, limited to 5,000 orders, filtered by status, protected by admin authorization and journaled. It excludes email addresses, phone numbers and street addresses.
 
 ## Etapa 6 · Calitate, SEO și CI
 
@@ -127,12 +133,12 @@ De continuat după publicare cu măsurători din trafic real.
 
 Stările de selecție din catalog, favorite, comparație, istoric, clasament, comunitate și profil, precum și validarea codului promo, sunt corectate local. Valorile ARIA sunt explicite, astfel încât stilurile active și cititoarele de ecran primesc aceeași stare. Browserul verifică filtrele după reîncărcare, culorile selecției, taburile și valorile atributelor pe paginile vizitate.
 
-- Core Web Vitals pe mobil și bugete pentru resursele statice.
-- Navigare completă din tastatură, contrast și verificări cu cititoare de ecran.
-- Teste de browser suplimentare în Firefox și WebKit.
+- Compressed asset and font budgets implemented as automated checks. Real mobile Core Web Vitals measurements remain pending.
+- Selected WCAG AA contrast pairs and keyboard smoke checks implemented. Complete keyboard and screen-reader review remains pending.
+- Firefox and WebKit public-route and keyboard smoke checks added to CI.
 - Search Console, sitemap trimis și verificarea paginilor indexate.
 - Teste de încărcare pe un mediu izolat și verificarea limitelor poolului DB.
-- Alerte pentru erori 5xx, autentificări respinse, acțiuni administrative și discrepanțe în registrul AP.
+- API availability, stale email queue, verified backups and AP ledger balance-end discrepancies are monitored by the local operations code. Optional Resend incident and recovery notifications are deduplicated. Production delivery, aggregate 5xx, rejected-authentication and administrative-action alerting remain pending.
 - Politici de retenție pentru loguri, backupuri și datele asociate comenzilor.
 
 ## Reguli de livrare

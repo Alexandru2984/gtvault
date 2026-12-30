@@ -2,6 +2,28 @@
 
 Evaluare începută la 11 noiembrie 2026, actualizată la 29 decembrie 2026. Operator confirmat de proprietar — Dragne Alexandru Mihai, 984.alexmihai@proton.me.
 
+## Local release verification — 30 December 2026 (V19–V20)
+
+Scope: the local application revisions `9d438d5`, `5a7ffb3`, `2f4f9a0`, `51e27df` and the operations update `f93a331`. Verification uses synthetic accounts and isolated PostgreSQL containers. Production activation and remote publishing are controlled by the owner.
+
+- **Reward integrity (V19).** Weekly sprint progress is derived from recorded activity and claims are serialized under the user lock. Architecture labs and technical duels grade submitted answers on the server and enforce reward limits. The V19 integration tests cover first-time lab completion, prerequisites, certificate eligibility, duel scoring and daily caps, private-profile anonymization, sprint claims and quiz learning resources.
+- **Activity eligibility (V20).** The checkout and pricing services enforce configured minimum XP and positive XP-earning activity days. The latter are counted using the community time zone, including the calendar-day boundary, and exclude zero-value transactions, gifts, refunds and administrative adjustments.
+- **Targeted announcements (V20).** Admin authorization, rate limiting, opt-out and suspension filtering are enforced on the server. The confirmation version binds normalized content, filters and recipient count, and a mismatch between the confirmed count and inserted notifications rolls back the transaction. The confirmation version distinguishes an absent message from the literal text `null`.
+- **Administrative export (V20).** Orders CSV is admin-authorized, status-filtered, audited and limited to 5,000 orders. Emails, phones and street addresses are excluded. Formula prefixes after Unicode whitespace or BOMs are neutralized and text fields are quoted. The browser download reuses the authenticated API client and its session-change guards.
+- **Operations.** The periodic health probe checks the AP balance-end invariant under a read-only SQL session with a statement timeout. Alert mail uses synthetic fixed codes and timestamps, existing root-only systemd credentials, bounded HTTPS delivery and durable retry state. Tests use mocked transport and synthetic credentials. The ledger check accepts legacy opening balances and equal timestamps; it does not prove connectivity of every balanced cycle. Accounts with balances but no ledger entries are counted separately by the admin API.
+- **Development dependencies.** The npm audit found a moderate minimatch compile-time CPU denial-of-service advisory (`GHSA-p9q2-3w37-w9wr`) in ESLint's development-only dependency tree. Local commit `eb0f65e` updates minimatch from 11.0.10 to 11.0.31 and its required transitive dependencies within their existing version ranges. The subsequent npm audit reports zero vulnerabilities.
+
+Verification evidence and residual operational dependencies are documented in the [operations runbook](deploy/ops/README.md) and the existing [product plan](PLAN.md).
+
+Local test evidence:
+
+- Java 25.0.5.1 and PostgreSQL 18: `mvn -B verify` passed 319 tests. After the CSV, audience-confirmation and time-zone corrections, a second `mvn -B verify` restricted to five affected test classes passed 35 tests and rebuilt the application JAR.
+- The operations rehearsal passed 23 tests under the backup service restrictions (one health-only credential test skipped) and all 19 checks under the health service. The latter exercised actual synthetic systemd credential loading, ledger discrepancies and alert delivery retries. Unit definitions passed `systemd-analyze verify`.
+- ESLint, 56 JavaScript file checks, 19 frontend tests and two tooling tests passed. The npm audit returned zero vulnerabilities after the minimatch update.
+- OSV checked 115 Maven runtime artifacts and reported zero findings requiring review. The documented JJWT exception remains subject to review by 29 January 2027.
+- The final Chromium suite through loopback nginx passed with the rebuilt JAR and V20 schema. It covered the mobile duel arena, module and architecture-lab grading, SVG certificate download, the first duel round, announcements and the authenticated CSV download, alongside the existing commerce, identity and administration workflows. The static build validated 22 pre-rendered pages.
+- Firefox and WebKit passed the public-route, responsive-layout and keyboard checks at 320, 390 and 1440 pixels using Playwright 1.66.0 inside an ephemeral Ubuntu 24.04 Playwright container. The host lacked GUI libraries. The container used the pinned Firefox build and downloaded the matching WebKit build into temporary storage. The checks verified initial skip-link focus, theme switching and focus restoration after closing a module dialog. The mobile duel selector was constrained to its available width and initial page loads preserve the document's tab order.
+
 ## SEC-42 – SEC-47: întărirea autentificării, confidențialității, transportului, dependențelor și noilor module — etapă locală din 29 decembrie 2026
 
 Auditul complet al codului backend (`src/main/java/gtshop`), al migrațiilor Flyway (`V1`–`V18`), al modulelor ES din `frontend/`, al configurației nginx (`deploy/nginx/`) și al dependențelor runtime Maven/npm a identificat și remediat local următoarele constatări:

@@ -30,6 +30,8 @@ Documente înrudite:
 
 - **Arbore de Skilluri (`/trasee`)**: 4 trasee tehnice (Java & Backend, Frontend & Web, Python & AI, DevOps & Cloud) structurate pe 3 trepte secvențiale (`Inițiat` → `Practicant` → `Arhitect`), cu rezumate de studiu, explicații detaliate, matrice pe profil și bonus de măiestrie.
 - **Code Bug Hunter**: provocare zilnică de identificare a liniei vulnerabile/eronate și a remedierii corecte în fragmente reale de cod.
+- Weekly technical sprints with server-derived progress and a one-time 180 AP reward, architecture labs, downloadable SVG progress certificates and asynchronous Tech Duel challenges with a daily reward cap (V19).
+- Quiz notebook explanations include curated learning-resource links.
 - Recompensă zilnică cu streak și protecții de streak, quiz zilnic cu caiet de greșeli și Tech Wordle cu istoric și replay.
 - Misiuni, cufere, roata norocului, insigne și niveluri.
 - Clasamente săptămânale, lunare, generale și după streak.
@@ -50,6 +52,9 @@ Documente înrudite:
 
 - Panou cu indicatori, comenzi (status, AWB, anulare), membri (ajustări AP, suspendare) și jurnal de audit.
 - Editor de catalog, editor de oferte și coduri promo.
+- Targeted in-app announcements with audience preview, guild/tier/email-verification filters, confirmation, history and audit entries.
+- Configurable minimum earned XP and active-day requirements for rewards, enforced during pricing and checkout.
+- AP ledger balance-end checks and audited order CSV export with a 5,000-order limit and spreadsheet-formula neutralization (V20).
 - Secțiunea „Moderare”:
   - răspunsuri oficiale la întrebările fără răspuns;
   - recenziile, întrebările și răspunsurile raportate;
@@ -60,8 +65,8 @@ Documente înrudite:
 | Componentă | Detalii |
 | --- | --- |
 | Backend | Java 21 (verificat și pe 25), Spring Boot 4.2.0, Tomcat 11.0.30, Spring Security 7 cu JWS compact și sesiuni revocabile, JdbcTemplate și JPA |
-| Bază de date | PostgreSQL 18, migrări Flyway `V1`–`V18`, Hibernate în modul `validate` cu timeout-uri SQL per conexiune |
-| Frontend | Module ES fără framework și fără CDN (55 module în `frontend/`). Build static în `target/frontend/` cu 22 de pagini HTML pre-randate (catalog, produse, trasee tehnice, FAQ), JSON-LD, sitemap și robots |
+| Database | PostgreSQL 18, Flyway migrations `V1`–`V20`, Hibernate schema validation and per-connection SQL timeouts |
+| Frontend | Framework-free ES modules and no CDN (56 JavaScript files in `frontend/`). Static build in `target/frontend/` with 22 pre-rendered pages, JSON-LD, sitemap and robots |
 | Securitate web | CSP strict cu nonce fără `unsafe-inline`, `COOP`/`CORP` `same-origin`, `HSTS`, `X-Frame-Options: DENY` și limitare de rată servite de nginx; API sub `/RewardHub/api` |
 | Producție | nginx + Cloudflare Tunnel, serviciu systemd izolat, backupuri criptate GPG verificate prin restaurare în container izolat |
 
@@ -95,10 +100,13 @@ npm ci --ignore-scripts
 npm run lint                    # ESLint: identificatori nedefiniți, importuri nefolosite, cod mort
 npm run check:frontend          # sintaxă, căi de module, rute și iconițe PWA
 npm run test:frontend           # teste unitare pentru logica din frontend
-bash frontend/scripts/browser-check.sh   # fluxuri reale în Chromium prin nginx, cu bază izolată
+npm run test:tooling
+bash frontend/scripts/browser-check.sh   # Chromium workflows and Firefox/WebKit smoke checks through isolated nginx
 ```
 
 Verificarea din browser pornește propriul PostgreSQL temporar și backendul din `target/gt-shop-3.0.0.jar`. Construiește frontendul, verifică permisiunile și datele structurate ale paginilor generate, apoi parcurge fluxurile principale la 320–1440 px. CI rulează aceeași suită pe Java 21 și 25. Include și auditul dependențelor Maven/npm și scanarea istoricului Git pentru secrete.
+
+Frontend checks also enforce selected light/dark WCAG AA contrast ratios, compressed asset and font budgets, and CSP-compatible HTML. The [operations runbook](deploy/ops/README.md) covers encrypted backup recovery, AP ledger health and optional deduplicated Resend incident/recovery alerts.
 
 ## Publicare
 

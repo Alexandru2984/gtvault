@@ -2,6 +2,10 @@
 
 Versiunea activă este `a6c6a06`, cu aceleași artefacte de aplicație ca `d6fb58e` (confirmarea emailului, recuperare prin Resend și interfață rafinată), cu schema V16. Alinierea metadatelor la `a6c6a06` a urmat [CI #40 verde](https://github.com/Alexandru2984/gtvault/actions/runs/47562710100). Setul de revenire păstrează `fa5425d`; JAR-ul precedent funcționează pe schema aditivă V16, dar nu impune noua confirmare. Folosește JAR-ul și frontendul din `/opt/gtshop/releases/rewardhub-20261111T023316Z-930f404/`. Sursele generează `target/gt-shop-3.0.0.jar` și `target/frontend/`. Directorul existent `/var/backups/gtshop` conține fișierele de revenire ale aplicației.
 
+## Local release with V19 and V20 (30 December 2026)
+
+The prepared sources include weekly sprints, architecture labs, technical duels (V19) and targeted announcements and activity eligibility (V20). Both migrations add tables, columns or indexes to the prior schema. Follow the established owner-controlled release and verified-backup procedure before activation. The operations health service also checks AP balance endpoints and supports optional incident and recovery email through the existing Resend credentials. See the [operations installation and alert configuration](ops/README.md).
+
 ## Automatizarea backupului — etapă locală din 6 decembrie 2026
 
 [Scriptul, unitățile, verificările CI și runbookul](ops/README.md) pregătesc backup zilnic criptat, restaurare izolată înainte de publicarea fiecărei copii, șapte arhive păstrate în directorul existent și health local la două minute. Etapa nu este activată în producție. Instalatorul cere checkout curat și toate joburile CI verzi pentru SHA-ul exact; push-ul aparține proprietarului, conform regulii curente din `AGENTS.md`.
