@@ -4,6 +4,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import gtshop.game.ContentBank;
+import gtshop.game.QuizResources;
 import gtshop.web.ApiException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -32,7 +33,8 @@ public class QuizHistoryService {
     }
 
     public record Attempt(String date, String questionId, String category, String question, List<String> options,
-                          int selectedIndex, int correctIndex, String explanation, int rewardPoints, Instant answeredAt) {
+                          int selectedIndex, int correctIndex, String explanation, int rewardPoints, Instant answeredAt,
+                          List<QuizResources.Resource> resources) {
         public boolean isCorrect() { return selectedIndex == correctIndex; }
     }
     public record Item(String date, String category, String question, boolean correct, int rewardPoints) {}
@@ -112,11 +114,13 @@ public class QuizHistoryService {
 
     private Attempt attempt(ResultSet rs, int row) throws SQLException {
         try {
+            String cat = rs.getString("category");
             return new Attempt(rs.getDate("game_date").toLocalDate().toString(), rs.getString("question_id"),
-                    rs.getString("category"), rs.getString("question"),
+                    cat, rs.getString("question"),
                     json.readValue(rs.getString("options"), new TypeReference<List<String>>() {}),
                     rs.getInt("selected_index"), rs.getInt("correct_index"), rs.getString("explanation"),
-                    rs.getInt("reward_points"), rs.getTimestamp("answered_at").toInstant());
+                    rs.getInt("reward_points"), rs.getTimestamp("answered_at").toInstant(),
+                    QuizResources.forCategory(cat));
         } catch (JacksonException e) {
             throw new IllegalStateException("Întrebarea salvată nu poate fi citită", e);
         }

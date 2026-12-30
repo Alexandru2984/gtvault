@@ -30,11 +30,28 @@ public class SkillTrackController {
 
     public record BugHunterSubmission(String challengeId, String version, Integer line, Integer fixIndex) {}
 
+    public record LabSubmission(String version, Integer optionIndex) {}
+
     @GetMapping
     @RateLimit(name = "skills-read", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
-    @Operation(summary = "Arborele de skilluri tehnice, progresul utilizatorului și starea Code Bug Hunter")
+    @Operation(summary = "Arborele de skilluri tehnice, laboratoarele de arhitectură și Code Bug Hunter")
     public Map<String, Object> overview() {
         return skills.overview(currentUser.optionalId());
+    }
+
+    @GetMapping("/labs/{id}")
+    @RateLimit(name = "skills-read", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
+    @Operation(summary = "Detaliile unui scenariu din Laboratorul de Arhitectură")
+    public Map<String, Object> lab(@PathVariable String id) {
+        return skills.labDetail(id, currentUser.optionalId());
+    }
+
+    @PostMapping("/labs/{id}/submit")
+    @RateLimit(name = "skills-submit", limit = 20, windowSeconds = 60)
+    @Operation(summary = "Evaluează decizia arhitecturală și acordă recompensa la prima soluție optimă")
+    public Map<String, Object> submitLab(@PathVariable String id, @RequestBody LabSubmission body) {
+        return skills.submitLab(currentUser.requireId(), id,
+                body == null ? null : body.version(), body == null ? null : body.optionIndex());
     }
 
     @GetMapping("/modules/{id}")

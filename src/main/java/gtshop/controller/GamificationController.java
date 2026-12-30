@@ -7,6 +7,7 @@ import gtshop.service.BadgeService;
 import gtshop.service.DailyRewardsService;
 import gtshop.service.GamesService;
 import gtshop.service.LeaderboardService;
+import gtshop.service.WeeklySprintService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Map;
@@ -25,14 +26,16 @@ public class GamificationController {
     private final GamesService games;
     private final BadgeService badges;
     private final LeaderboardService leaderboard;
+    private final WeeklySprintService sprints;
     private final CurrentUser currentUser;
 
     public GamificationController(DailyRewardsService daily, GamesService games, BadgeService badges,
-                                  LeaderboardService leaderboard, CurrentUser currentUser) {
+                                  LeaderboardService leaderboard, WeeklySprintService sprints, CurrentUser currentUser) {
         this.daily = daily;
         this.games = games;
         this.badges = badges;
         this.leaderboard = leaderboard;
+        this.sprints = sprints;
         this.currentUser = currentUser;
     }
 
@@ -102,6 +105,20 @@ public class GamificationController {
     @Operation(summary = "Catalogul de insigne cu progresul utilizatorului")
     public Map<String, Object> badges() {
         return badges.catalog(currentUser.requireId());
+    }
+
+    @GetMapping("/sprint")
+    @RateLimit(name = "sprint-read", limit = 120, windowSeconds = 60, scope = RateLimit.Scope.IP)
+    @Operation(summary = "Sprintul Tehnic Săptămânal și progresul utilizatorului")
+    public Map<String, Object> sprint() {
+        return sprints.status(currentUser.optionalId());
+    }
+
+    @PostMapping("/sprint/claim")
+    @RateLimit(name = "sprint-claim", limit = 10, windowSeconds = 60)
+    @Operation(summary = "Revendică bonusul pentru Sprintul Tehnic Săptămânal")
+    public Map<String, Object> claimSprint() {
+        return sprints.claim(currentUser.requireId());
     }
 
     @GetMapping("/leaderboard")

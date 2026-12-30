@@ -41,6 +41,10 @@ public class PrivacyService {
         TABLES.put("saving_goal", "SELECT reward_id, selected_at, last_checked_at, notified_at FROM saving_goals WHERE user_id = ?");
         TABLES.put("quiz_attempts", "SELECT game_date, question_id, category, question, options::text AS options, selected_index, correct_index, explanation, reward_points, answered_at FROM quiz_attempts WHERE user_id = ? ORDER BY game_date");
         TABLES.put("skill_modules", "SELECT track_id, module_id, score, total_questions, reward_points, completed_at FROM skill_module_completions WHERE user_id = ? ORDER BY completed_at");
+        TABLES.put("architecture_labs", "SELECT track_id, lab_id, selected_option, optimal, reward_points, completed_at FROM architecture_lab_completions WHERE user_id = ? ORDER BY completed_at");
+        TABLES.put("weekly_sprints", "SELECT week_start, sprint_code, reward_points, claimed_at FROM weekly_sprint_claims WHERE user_id = ? ORDER BY week_start");
+        TABLES.put("tech_duels_challenged", "SELECT id, track_id, status, challenger_score, challenger_elapsed_ms, opponent_score, challenger_reward, created_at, completed_at FROM tech_duels WHERE challenger_id = ? ORDER BY created_at");
+        TABLES.put("tech_duels_accepted", "SELECT id, track_id, status, opponent_score, opponent_elapsed_ms, challenger_score, opponent_reward, created_at, completed_at FROM tech_duels WHERE opponent_id = ? ORDER BY created_at");
         TABLES.put("bug_hunter_attempts", "SELECT game_date, challenge_id, track_id, title, language, selected_line, buggy_line, selected_fix, correct_fix, solved, reward_points, completed_at FROM bug_hunter_attempts WHERE user_id = ? ORDER BY game_date");
         TABLES.put("sessions", "SELECT device, created_at, last_seen_at, expires_at FROM user_sessions WHERE user_id = ? ORDER BY created_at");
         TABLES.put("notification_preferences", "SELECT wishlist_sales, wishlist_stock, progress, community, announcements, updated_at FROM notification_preferences WHERE user_id = ?");

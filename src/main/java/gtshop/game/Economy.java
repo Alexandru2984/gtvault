@@ -90,10 +90,16 @@ public final class Economy {
     // ---------------------------------------------------------------- ghilde
     public static final int GUILD_SWITCH_COOLDOWN_DAYS = 7;
 
-    // ---------------------------------------------------------------- trasee de skill & Bug Hunter
+    // ---------------------------------------------------------------- trasee de skill, sprinturi, arhitectura & dueluri
     public static final int SKILL_MODULES_PER_DAY = 3;
     public static final int BUG_HUNTER_FULL_REWARD = 120;
     public static final int BUG_HUNTER_PARTIAL_REWARD = 40;
+    public static final int WEEKLY_SPRINT_REWARD = 180;
+    public static final int ARCH_LAB_REWARD = 120;
+    public static final int DUEL_WIN_REWARD = 45;
+    public static final int DUEL_DRAW_REWARD = 25;
+    public static final int DUEL_PARTICIPATION_REWARD = 15;
+    public static final int DUEL_REWARDS_PER_DAY = 2;
 
     private Economy() {
     }
@@ -131,8 +137,11 @@ public final class Economy {
         cfg.put("reviews", Map.of("reward", REVIEW_REWARD, "maxRewardedPerDay", MAX_REWARDED_REVIEWS_PER_DAY,
                 "minLength", REVIEW_MIN_LENGTH, "maxLength", REVIEW_MAX_LENGTH));
         cfg.put("wordle", Map.of("length", WORDLE_LENGTH, "maxGuesses", WORDLE_MAX_GUESSES, "rewards", WORDLE_REWARDS));
-        cfg.put("skills", Map.of("maxRewardedModulesPerDay", SKILL_MODULES_PER_DAY));
+        cfg.put("skills", Map.of("maxRewardedModulesPerDay", SKILL_MODULES_PER_DAY, "archLabReward", ARCH_LAB_REWARD));
         cfg.put("bugHunter", Map.of("fullReward", BUG_HUNTER_FULL_REWARD, "partialReward", BUG_HUNTER_PARTIAL_REWARD));
+        cfg.put("sprint", Map.of("weeklyReward", WEEKLY_SPRINT_REWARD));
+        cfg.put("duels", Map.of("winReward", DUEL_WIN_REWARD, "drawReward", DUEL_DRAW_REWARD,
+                "participationReward", DUEL_PARTICIPATION_REWARD, "maxRewardedPerDay", DUEL_REWARDS_PER_DAY));
         cfg.put("guilds", Map.of("switchCooldownDays", GUILD_SWITCH_COOLDOWN_DAYS));
         cfg.put("tiers", Tiers.ALL);
         return cfg;

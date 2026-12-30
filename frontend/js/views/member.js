@@ -41,10 +41,12 @@ export default async function member({ root, params, signal, alive }) {
     <section class="card member-hero">
       ${avatar(p.avatar, p.name, 'xl')}
       <div class="stack stack-sm">
-        <div class="row"><h1>${p.name}</h1>${p.isMe ? html`<a class="btn btn-ghost btn-sm" href="/profil">${icon('edit')} Editează profilul</a>` : ''}</div>
+        <div class="row"><h1>${p.name}</h1>${p.isMe ? html`<a class="btn btn-ghost btn-sm" href="/profil">${icon('edit')} Editează profilul</a>`
+          : html`<a class="btn btn-secondary btn-sm" href="/trasee?challenge=${enc(p.id)}&name=${enc(p.name)}#arena">⚔️ Provoacă la duel</a>`}</div>
         <div class="row">
           ${p.tier ? html`<span class="tag tag-brand">${p.tier.icon} ${p.tier.title}</span>` : ''}
           ${g ? html`<a class="tag" href="/bresle" data-vars="${vars({ '--c': HEX.test(g.color) ? g.color : null })}">${g.icon} ${g.name}</a>` : ''}
+          ${p.duels?.wins ? html`<span class="tag tag-success">⚔️ ${plural(p.duels.wins, 'victorie 1v1', 'victorii 1v1')}</span>` : ''}
           <span class="tag">Membru din ${date(p.memberSince)}</span>
         </div>
         ${p.bio ? html`<p class="prose">${p.bio}</p>` : ''}

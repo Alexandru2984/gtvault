@@ -1285,3 +1285,24 @@ a.feed-item:hover .feed-title { color: var(--brand); }
 .roadmap-stage strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .roadmap-stage:hover { border-color: var(--border-strong); }
 .roadmap-stage[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink); }
+
+/* ---------------------------------------------------------------- sprinturi saptamanale, resurse quiz, arhitectura & dueluri */
+.sprint-card { border-left: 4px solid var(--brand); }
+.sprint-steps { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) { .sprint-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sprint-step {
+  display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--radius);
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); min-width: 0;
+  transition: border-color 0.15s, background 0.15s;
+}
+.sprint-step:hover { text-decoration: none; border-color: var(--border-strong); }
+.sprint-step.is-done { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); background: color-mix(in srgb, var(--success-soft) 50%, var(--surface)); }
+.quiz-resources { padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); }
+.quiz-resource-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.9rem; }
+.quiz-resource-list a { font-weight: 600; overflow-wrap: anywhere; }
+.arch-lab-bar { margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--border-strong); }
+.cert-preview { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); background: #101216; }
+.duel-arena { border-top: 4px solid var(--brand); }
+.duel-controls .select { width: auto; max-width: 100%; min-width: 0; }
+.duel-list { display: grid; gap: 8px; }
+.duel-row { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); min-width: 0; }

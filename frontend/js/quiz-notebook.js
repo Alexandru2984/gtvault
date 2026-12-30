@@ -114,9 +114,19 @@ export async function quizNotebook(root, { signal, alive }) {
   };
 }
 
+function safeExternalUrl(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    return parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function reviewContent(attempt, practicing, picked) {
   const done = picked !== null;
   const correct = picked === attempt.correctIndex;
+  const resources = (attempt.resources || []).filter((r) => r?.title && safeExternalUrl(r.url));
   return html`<div class="stack"><span class="tag tag-brand">${attempt.category}</span>
     <p class="quiz-q">${attempt.question}</p>
     <p class="small muted">${practicing ? 'Exercițiu de recapitulare · fără AP sau modificări ale rezultatului salvat.' : html`Răspuns salvat · ${apAmount(attempt.rewardPoints)} din quiz`}</p>
@@ -124,5 +134,9 @@ function reviewContent(attempt, practicing, picked) {
       <span class="k">${String.fromCharCode(65 + i)}</span><span>${option}${done && picked === i ? html`<span class="small strong quiz-option-note">${practicing ? 'Alegerea ta' : 'Răspunsul tău'}</span>` : ''}${done && i === attempt.correctIndex ? html`<span class="small strong quiz-option-note">Răspuns corect</span>` : ''}</span>
     </button>`)}</div>
     ${done ? html`<div class="callout ${correct ? 'is-success' : 'is-warning'}" role="status" tabindex="-1" data-quiz-review-feedback><div><strong>${correct ? 'Corect.' : 'Revezi explicația.'}</strong><p>${attempt.explanation}</p></div></div>` : html`<p class="small muted" role="status">Alege un răspuns ca să verifici ce ai reținut.</p>`}
+    ${done && resources.length ? html`<section class="quiz-resources stack stack-sm" data-quiz-resources aria-label="Resurse oficiale pentru aprofundare">
+      <strong class="small">📚 Resurse oficiale pentru aprofundare (${attempt.category})</strong>
+      <ul class="quiz-resource-list">${join(resources, (r) => html`<li><a href="${safeExternalUrl(r.url)}" target="_blank" rel="noopener noreferrer">${r.title}</a> <span class="xsmall muted">· ${r.source}</span></li>`)}</ul>
+    </section>` : ''}
   </div>`;
 }

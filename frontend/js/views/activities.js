@@ -27,12 +27,14 @@ export default async function activities({ root, signal, alive }) {
   let status = null;
   let quiz = null;
   let quests = null;
+  let sprint = null;
   try {
-    [config, status, quiz, quests] = await Promise.all([
+    [config, status, quiz, quests, sprint] = await Promise.all([
       get('/gamification/config', opt),
       authed ? get('/gamification/status', opt) : null,
       get('/gamification/quiz', opt).catch(() => null),
       authed ? get('/quests', opt).catch(() => null) : null,
+      get('/gamification/sprint', opt).catch(() => null),
     ]);
   } catch (err) {
     if (isAbort(err)) return;
@@ -81,6 +83,7 @@ export default async function activities({ root, signal, alive }) {
         ${status ? countdownEl(status.resetsAt, { prefix: 'Reset în' }) : ''}
       </div>
       ${!authed ? loginPrompt('Creează-ți cont ca să câștigi AP din activități. Primești și 1.000 AP bonus de bun venit.') : ''}
+      ${sprint ? sprintCard() : ''}
       <div class="games-grid">
         ${streakCard()}
         ${questsCard()}
@@ -100,6 +103,41 @@ export default async function activities({ root, signal, alive }) {
       </section>
     </div>`);
     if (wheelRotation) qs('#wheel', root)?.style.setProperty('transform', `rotate(${wheelRotation}deg)`);
+  }
+
+  // ---------------------------------------------------------------- sprint saptamanal
+  function sprintCard() {
+    if (!sprint) return '';
+    return html`<section class="card card-pad stack sprint-card" id="sprint" aria-labelledby="sp-h">
+      <div class="row-between">
+        <div class="row">
+          <span class="tag tag-brand">${sprint.icon || '⚡'} Sprint Tehnic Săptămânal</span>
+          <span class="tag tag-gold">+${num(sprint.rewardPoints)} AP</span>
+        </div>
+        ${sprint.endsAt ? countdownEl(sprint.endsAt, { prefix: 'Se încheie în' }) : ''}
+      </div>
+      <div class="row-between">
+        <div>
+          <h2 class="card-title" id="sp-h">${sprint.title}</h2>
+          <p class="small muted mt-1">${sprint.subtitle}</p>
+        </div>
+        ${sprint.claimed
+          ? html`<span class="tag tag-success">${icon('check')} Bonus revendicat săptămâna asta</span>`
+          : sprint.canClaim
+            ? html`<button class="btn btn-gold" type="button" data-sprint-claim>Revendică +${num(sprint.rewardPoints)} AP</button>`
+            : html`<span class="small strong">${sprint.completedSteps}/${sprint.totalSteps} pași finalizați</span>`}
+      </div>
+      ${progress(sprint.percent || 0, sprint.completed ? 'is-success' : '', `Progres ${sprint.title}`)}
+      <div class="sprint-steps">
+        ${join(sprint.steps || [], (st) => html`<a class="sprint-step ${st.completed ? 'is-done' : ''}" href="${st.href || '/activitati'}">
+          <div class="row-between small">
+            <span class="strong">${st.completed ? '✅ ' : '🎯 '}${st.title}</span>
+            <span class="tag ${st.completed ? 'tag-success' : ''}">${st.current}/${st.target}</span>
+          </div>
+          ${progress(percent(st.current, st.target), st.completed ? 'progress-sm is-success' : 'progress-sm', st.title)}
+        </a>`)}
+      </div>
+    </section>`;
   }
 
   // ---------------------------------------------------------------- streak
@@ -248,9 +286,17 @@ export default async function activities({ root, signal, alive }) {
   }
 
   async function refreshStatus() {
-    if (!active() || !isAuthed()) return;
+    if (!active()) return;
     try {
-      [status, quests] = await Promise.all([get('/gamification/status', { signal }), get('/quests', { signal }).catch(() => quests)]);
+      if (isAuthed()) {
+        [status, quests, sprint] = await Promise.all([
+          get('/gamification/status', { signal }),
+          get('/quests', { signal }).catch(() => quests),
+          get('/gamification/sprint', { signal }).catch(() => sprint),
+        ]);
+      } else {
+        sprint = await get('/gamification/sprint', { signal }).catch(() => sprint);
+      }
     } catch { /* pastram starea existenta */ }
   }
 
@@ -373,6 +419,16 @@ export default async function activities({ root, signal, alive }) {
       try {
         const r = await submit(`/quests/${enc(b.dataset.quest)}/claim`);
         toastOk(r.message, { icon: '🎯' });
+        await celebrate(r, { confettiOn: true });
+        await refreshStatus();
+        render();
+      } catch (err) { report(err); }
+    })),
+    on(root, 'click', '[data-sprint-claim]', (e, b) => busy(b, async () => {
+      try {
+        const r = await submit('/gamification/sprint/claim');
+        sprint = r.sprint || sprint;
+        toastOk(r.message, { icon: '⚡' });
         await celebrate(r, { confettiOn: true });
         await refreshStatus();
         render();

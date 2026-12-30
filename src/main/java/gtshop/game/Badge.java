@@ -39,6 +39,10 @@ public enum Badge {
     SKILL_GRANDMASTER("Maestru Complet", "Ai finalizat toate cele 12 module din Arborele de Skilluri.", "👑", Rarity.LEGENDARY, Metric.TX_COUNT, TxType.SKILL_TRACK_REWARD, 12),
     BUG_HUNTER("Vânător de Bug-uri", "Ai câștigat puncte în Code Bug Hunter.", "🐞", Rarity.COMMON, Metric.TX_COUNT, TxType.BUG_HUNTER_REWARD, 1),
     ZERO_DAY_DEFENDER("Zero-Day Defender", "Ai câștigat puncte în 10 provocări Code Bug Hunter.", "🛡️", Rarity.EPIC, Metric.TX_COUNT, TxType.BUG_HUNTER_REWARD, 10),
+    SPRINT_FINISHER("Sprinter Tech", "Ai dus la capăt primul Sprint Tehnic Săptămânal.", "⚡", Rarity.RARE, Metric.TX_COUNT, TxType.WEEKLY_SPRINT_REWARD, 1),
+    SYSTEM_ARCHITECT("System Architect", "Ai rezolvat optim un scenariu din Laboratorul de Arhitectură.", "🏛️", Rarity.RARE, Metric.TX_COUNT, TxType.ARCH_LAB_REWARD, 1),
+    DUEL_CONTENDER("Challenger 1v1", "Ai finalizat un Tech Duel recompensat în arenă.", "⚔️", Rarity.COMMON, Metric.TX_COUNT, TxType.TECH_DUEL_REWARD, 1),
+    ARENA_CHAMPION("Campionul Arenei", "Ai obținut 5 recompense în Tech Duel 1v1.", "🥇", Rarity.EPIC, Metric.TX_COUNT, TxType.TECH_DUEL_REWARD, 5),
     /** Se obtine doar cumparand „Badge Hero” din magazin (fara recompensa in AP). */
     HERO("Hero", "Insigna exclusivă Hero, afișată pe profil.", "🦸", Rarity.LEGENDARY, Metric.EVENT, null, 1);
 

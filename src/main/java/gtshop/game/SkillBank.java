@@ -47,17 +47,28 @@ public class SkillBank {
                                String context, List<String> lines, int buggyLine, List<String> fixes,
                                int correctFix, String explanation) {}
 
+    public record ArchLabOption(String label, String tradeoff) {}
+
+    public record ArchLab(String id, String trackId, String title, String scenario, List<String> constraints,
+                          int rewardPoints, int optimalIndex, List<ArchLabOption> options) {}
+
     public record PreparedQuestion(String id, String question, List<String> options, int correctIndex, String explanation) {}
 
     public record PreparedModule(SkillTrack track, SkillModule module, List<PreparedQuestion> questions, String version) {}
 
     public record PreparedBug(BugChallenge source, List<String> fixes, int correctFix, String version) {}
 
+    public record PreparedArchLab(ArchLab source, SkillTrack track, List<ArchLabOption> options, int optimalIndex, String version) {}
+
     private final List<SkillTrack> tracks;
     private final Map<String, SkillTrack> tracksById;
     private final Map<String, SkillTrack> trackByModuleId;
     private final Map<String, SkillModule> modulesById;
+    private final Map<String, SkillQuestion> questionsById;
+    private final Map<String, String> trackIdByQuestionId;
     private final List<BugChallenge> bugs;
+    private final List<ArchLab> labs;
+    private final Map<String, ArchLab> labsById;
 
     public SkillBank(ObjectMapper mapper) throws IOException {
         this(mapper, "");
@@ -71,13 +82,20 @@ public class SkillBank {
     private SkillBank(ObjectMapper mapper, String contentDir) throws IOException {
         this.tracks = List.copyOf(read(mapper, contentDir, "skills.json", new TypeReference<List<SkillTrack>>() {}));
         this.bugs = List.copyOf(read(mapper, contentDir, "bughunter.json", new TypeReference<List<BugChallenge>>() {}));
+        this.labs = List.copyOf(read(mapper, contentDir, "archlabs.json", new TypeReference<List<ArchLab>>() {}));
         Map<String, SkillTrack> tMap = new LinkedHashMap<>();
         Map<String, SkillTrack> tmMap = new LinkedHashMap<>();
         Map<String, SkillModule> mMap = new LinkedHashMap<>();
-        validateAndIndex(tMap, tmMap, mMap);
+        Map<String, SkillQuestion> qMap = new LinkedHashMap<>();
+        Map<String, String> tqMap = new LinkedHashMap<>();
+        Map<String, ArchLab> lMap = new LinkedHashMap<>();
+        validateAndIndex(tMap, tmMap, mMap, qMap, tqMap, lMap);
         this.tracksById = Map.copyOf(tMap);
         this.trackByModuleId = Map.copyOf(tmMap);
         this.modulesById = Map.copyOf(mMap);
+        this.questionsById = Map.copyOf(qMap);
+        this.trackIdByQuestionId = Map.copyOf(tqMap);
+        this.labsById = Map.copyOf(lMap);
     }
 
     private static <T> T read(ObjectMapper mapper, String contentDir, String name, TypeReference<T> type) throws IOException {
@@ -93,9 +111,10 @@ public class SkillBank {
         }
     }
 
-    private void validateAndIndex(Map<String, SkillTrack> tMap, Map<String, SkillTrack> tmMap, Map<String, SkillModule> mMap) {
-        if (tracks.isEmpty() || bugs.isEmpty()) {
-            throw new IllegalStateException("Continutul pentru trasee de skilluri sau Bug Hunter lipseste.");
+    private void validateAndIndex(Map<String, SkillTrack> tMap, Map<String, SkillTrack> tmMap, Map<String, SkillModule> mMap,
+                                  Map<String, SkillQuestion> qMap, Map<String, String> tqMap, Map<String, ArchLab> lMap) {
+        if (tracks.isEmpty() || bugs.isEmpty() || labs.isEmpty()) {
+            throw new IllegalStateException("Continutul pentru trasee de skilluri, arhitectura sau Bug Hunter lipseste.");
         }
         var qIds = new HashSet<String>();
         for (SkillTrack t : tracks) {
@@ -119,6 +138,8 @@ public class SkillBank {
                             || q.answer() < 0 || q.answer() >= q.options().size()) {
                         throw new IllegalStateException("Intrebare invalida in skills.json: " + q.id());
                     }
+                    qMap.put(q.id(), q);
+                    tqMap.put(q.id(), t.id());
                 }
             }
         }
@@ -133,11 +154,67 @@ public class SkillBank {
                 throw new IllegalStateException("Provocare invalida in bughunter.json: " + b.id());
             }
         }
+        for (ArchLab l : labs) {
+            if (l.id() == null || l.id().isBlank() || lMap.put(l.id(), l) != null || !tMap.containsKey(l.trackId())
+                    || l.title() == null || l.title().isBlank() || l.scenario() == null || l.scenario().isBlank()
+                    || l.rewardPoints() <= 0 || l.options() == null || l.options().size() < 3 || l.options().size() > 6
+                    || l.optimalIndex() < 0 || l.optimalIndex() >= l.options().size()) {
+                throw new IllegalStateException("Scenariu invalid in archlabs.json: " + l.id());
+            }
+        }
     }
 
     public List<SkillTrack> tracks() { return tracks; }
     public SkillTrack track(String id) { return tracksById.get(id); }
     public int totalModules() { return modulesById.size(); }
+    public List<ArchLab> labs() { return labs; }
+    public ArchLab lab(String id) { return labsById.get(id); }
+
+    public PreparedArchLab prepareLab(String labId, String seedKey) {
+        ArchLab lab = labsById.get(labId);
+        if (lab == null) return null;
+        SkillTrack track = tracksById.get(lab.trackId());
+        List<Integer> order = new ArrayList<>(lab.options().size());
+        for (int i = 0; i < lab.options().size(); i++) order.add(i);
+        Collections.shuffle(order, new Random(ContentBank.stableHash("archlab|" + seedKey + "|" + lab.id())));
+        List<ArchLabOption> shuffled = new ArrayList<>(order.size());
+        int optimal = -1;
+        List<String> fields = new ArrayList<>(List.of(lab.id(), lab.title(), lab.scenario()));
+        for (int i = 0; i < order.size(); i++) {
+            ArchLabOption opt = lab.options().get(order.get(i));
+            shuffled.add(opt);
+            fields.add(opt.label());
+            if (order.get(i) == lab.optimalIndex()) optimal = i;
+        }
+        return new PreparedArchLab(lab, track, List.copyOf(shuffled), optimal, sha256(fields));
+    }
+
+    public List<String> pickDuelQuestionIds(String trackId, int count, String seedKey) {
+        List<String> pool = new ArrayList<>();
+        for (var entry : trackIdByQuestionId.entrySet()) {
+            if ("MIXED".equals(trackId) || entry.getValue().equals(trackId)) {
+                pool.add(entry.getKey());
+            }
+        }
+        if (pool.isEmpty()) return List.of();
+        Collections.shuffle(pool, new Random(ContentBank.stableHash("duel-pick|" + seedKey + "|" + trackId)));
+        return List.copyOf(pool.subList(0, Math.min(count, pool.size())));
+    }
+
+    public PreparedQuestion prepareDuelQuestion(String questionId, String duelId) {
+        SkillQuestion q = questionsById.get(questionId);
+        if (q == null) return null;
+        List<Integer> order = new ArrayList<>(q.options().size());
+        for (int i = 0; i < q.options().size(); i++) order.add(i);
+        Collections.shuffle(order, new Random(ContentBank.stableHash("duel-q|" + duelId + "|" + q.id())));
+        List<String> opts = new ArrayList<>(order.size());
+        int correct = -1;
+        for (int i = 0; i < order.size(); i++) {
+            opts.add(q.options().get(order.get(i)).trim());
+            if (order.get(i) == q.answer()) correct = i;
+        }
+        return new PreparedQuestion(q.id(), q.question(), List.copyOf(opts), correct, q.explanation());
+    }
 
     public PreparedModule prepareModule(String moduleId, String seedKey) {
         SkillModule mod = modulesById.get(moduleId);

@@ -74,13 +74,15 @@ public class SecurityConfig {
                         "/api/leaderboard", "/api/leaderboard/**",
                         "/api/gamification/leaderboard",
                         "/api/gamification/quiz",
+                        "/api/gamification/sprint",
                         "/api/games/wordle",
                         "/api/gamification/config",
                         "/api/guilds", "/api/guilds/challenges",
                         "/api/community/**",
                         "/api/users/*",
                         "/api/proposals", "/api/proposals/categories", "/api/proposals/roadmap",
-                        "/api/skills", "/api/skills/modules/*", "/api/skills/bug-hunter",
+                        "/api/skills", "/api/skills/modules/*", "/api/skills/labs/*", "/api/skills/bug-hunter",
+                        "/api/duels",
                         "/api/meta/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

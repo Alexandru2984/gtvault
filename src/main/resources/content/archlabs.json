@@ -1,0 +1,126 @@
+[
+  {
+    "id": "lab-java-checkout",
+    "trackId": "JAVA_BACKEND",
+    "title": "Checkout Idempotent & Prevenirea Double-Spend la Concurrency Ridicat",
+    "scenario": "Construiești serviciul de checkout pe PostgreSQL 18 și Spring Boot pentru 1.500 cereri/secundă. Utilizatorii pot apăsa de două ori pe «Plătește» sau rețeaua mobilă poate retrimite POST-ul, iar stocul ultimului produs nu are voie să ajungă niciodată negativ și nici soldul să fie debitat dublu.",
+    "constraints": [
+      "Zero double-spend la cereri paralele pe același cont",
+      "Zero deadlock-uri când două coșuri conțin aceleași produse în ordine diferită",
+      "Conexiunile DB nu pot rămâne blocate nedefinit la vârfuri de trafic"
+    ],
+    "rewardPoints": 120,
+    "optimalIndex": 0,
+    "options": [
+      {
+        "label": "SELECT ... FOR UPDATE pe utilizator și pe produse sortate după ID + constrângere UNIQUE (user_id, idempotency_key) + lock_timeout/statement_timeout pe conexiune",
+        "tradeoff": "Arhitectură optimă: blocarea contului serializează plățile aceluiași utilizator, sortarea deterministă a ID-urilor produselor elimină ciclurile de deadlock, cheia unică garantează idempotența la retry, iar timeout-urile SQL eliberează rapid pool-ul Hikari."
+      },
+      {
+        "label": "Verificare în memorie cu ConcurrentHashMap<String, Boolean> în JVM înainte de citirea soldului și salvarea comenzii cu nivel implicit READ COMMITTED fără lock",
+        "tradeoff": "Vulnerabil la race condition și restart: starea în memorie se pierde la repornire/redeploy, nu funcționează pe două instanțe, iar în READ COMMITTED două thread-uri pot citi același stoc = 1 simultan."
+      },
+      {
+        "label": "Izolare SERIALIZABLE globală pe toate endpoint-urile aplicației fără retry și fără cheie de idempotență",
+        "tradeoff": "La concurență ridicată pe produse populare (flash deals), PostgreSQL abortează masiv tranzacțiile cu SQLSTATE 40001, iar fără Idempotency-Key clientul nu poate distinge un retry sigur de o comandă nouă."
+      },
+      {
+        "label": "Debitare asincronă printr-o coadă în memorie după ce endpoint-ul HTTP a răspuns deja 200 OK cu voucherul generat",
+        "tradeoff": "Risc critic de fraudă financiară: emiți voucherul înainte de confirmarea soldului și a stocului real din baza de date."
+      }
+    ]
+  },
+  {
+    "id": "lab-web-session",
+    "trackId": "WEB_FRONTEND",
+    "title": "Arhitectură de Sesiune Browser Rezistentă la XSS, CSRF și Subdomain Takeover",
+    "scenario": "Aplicația web rulează pe `shop.exemplu.ro`, în timp ce alte proiecte independente rulează pe `lab.exemplu.ro`. Trebuie să protejezi tokenul de sesiune împotriva exfiltrării din JavaScript, a atacurilor Login/Mutation CSRF și a scurgerii stării private când utilizatorul schimbă contul într-un alt tab.",
+    "constraints": [
+      "Credențialul de sesiune nu poate fi citit prin `document.cookie` sau `localStorage`",
+      "Un subdomeniu vecin compromis nu are voie să suprascrie cookie-ul sesiunii",
+      "Taburile deschise trebuie să golească imediat DOM-ul privat la schimbarea identității"
+    ],
+    "rewardPoints": 120,
+    "optimalIndex": 0,
+    "options": [
+      {
+        "label": "Cookie `__Host-` cu `HttpOnly`, `Secure`, `SameSite=Strict`, fără `Domain`, dublat de token CSRF legat de sesiune, CSP cu nonce fără `unsafe-inline` și semnal non-PII între taburi cu `AbortController`",
+        "tradeoff": "Arhitectură optimă: prefixul `__Host-` interzice atributul `Domain` (blocând cookie tossing din subdomenii), `HttpOnly` ascunde JWT-ul de JS, CSRF protejează inclusiv login-ul, iar un nonce opac în storage notifică celelalte taburi să curețe DOM-ul privat."
+      },
+      {
+        "label": "Stocarea JWT-ului în `localStorage` și trimiterea lui în `Authorization: Bearer`, cu CSP permisiv `script-src 'self' 'unsafe-inline'`",
+        "tradeoff": "Orice injecție XSS sau script inline neintenționat poate citi instantaneu `localStorage.getItem(...)` și exfiltra sesiunea activă."
+      },
+      {
+        "label": "Cookie de sesiune cu `Domain=.exemplu.ro`, `SameSite=None; Secure` și dezactivarea CSRF pentru cererile `Content-Type: application/json`",
+        "tradeoff": "`Domain=.exemplu.ro` expune cookie-ul tuturor subdomeniilor, iar `SameSite=None` îl trimite la orice cerere cross-site."
+      },
+      {
+        "label": "Transmiterea tokenului în fragmentul URL `#token=...` păstrat permanent în bara de adrese pe durata navigării",
+        "tradeoff": "Expune tokenul în istoricul browserului, la partajarea ecranului/linkului și în orice script din pagină prin `location.hash`."
+      }
+    ]
+  },
+  {
+    "id": "lab-python-pipeline",
+    "trackId": "PYTHON_DATA",
+    "title": "Pipeline Rezilient de Procesare Arhive & Rapoarte Financiare",
+    "scenario": "Un worker Python procesează arhive `.tar.gz` cu rapoarte și calculează un export consolidat din PostgreSQL în timp ce aplicația principală continuă să scrie tranzacții noi în paralel.",
+    "constraints": [
+      "Protecție completă contra Path Traversal (`../`), symlink-uri și zip bombs",
+      "Consistență între tabelele citite în raport fără a bloca scrierile aplicației live",
+      "Execuție deterministă cu limită clară de timp și memorie"
+    ],
+    "rewardPoints": 120,
+    "optimalIndex": 0,
+    "options": [
+      {
+        "label": "Validarea fiecărui membru `TarInfo` (`isfile()`, cale relativă normalizată fără `..`, plafon de octeți citiți) + tranzacție PostgreSQL `READ ONLY ISOLATION LEVEL REPEATABLE READ` cu `statement_timeout`",
+        "tradeoff": "Arhitectură optimă: inspectarea intrărilor înainte de extragere blochează Tar Slip și arhivele gigant, iar snapshot-ul MVCC `REPEATABLE READ` vede toate tabelele la același moment logic fără a pune lock-uri pe scrierile concurente."
+      },
+      {
+        "label": "Apelarea `os.system(f'tar -xzf {user_filename} -C /tmp/work')` urmată de interogări SQL separate în modul autocommit",
+        "tradeoff": "Vulnerabilitate critică de Command Injection pe numele fișierului, Tar Slip la extragere și inconsistență între tabelele citite la momente diferite."
+      },
+      {
+        "label": "Încărcarea întregii arhive decriptate în RAM cu `.read()` fără limită, apoi `LOCK TABLE users, orders IN EXCLUSIVE MODE` pe durata raportului",
+        "tradeoff": "O arhivă comprimată poate provoca `MemoryError` (OOM), iar `EXCLUSIVE MODE` oprește complet plățile și autentificările utilizatorilor reali."
+      },
+      {
+        "label": "Citirea datelor cu `READ UNCOMMITTED` și ignorarea excepțiilor în blocuri `except Exception: pass` pentru a nu opri jobul",
+        "tradeoff": "Ascunde corupția datelor și poate publica rapoarte trunchiate sau invalide ca fiind reușite."
+      }
+    ]
+  },
+  {
+    "id": "lab-devops-release",
+    "trackId": "DEVOPS_CLOUD",
+    "title": "Publicare cu Migrare de Schemă, Backup Verificat și Rollback pe VPS Partajat",
+    "scenario": "Trebuie să publici o versiune nouă cu migrări Flyway pe un VPS de producție care găzduiește și alte aplicații live în spatele aceluiași nginx și Cloudflare Tunnel.",
+    "constraints": [
+      "Celelalte vhost-uri nginx de pe VPS nu au voie să sufere întreruperi",
+      "Backupul trebuie demonstrat restaurabil înainte de modificarea schemei live",
+      "Versiunea precedentă (rollback) trebuie să rămână compatibilă cu schema migrată"
+    ],
+    "rewardPoints": 120,
+    "optimalIndex": 0,
+    "options": [
+      {
+        "label": "Fereastră scurtă 503 doar pe API prin `nginx -t && systemctl reload nginx`, backup `pg_dump` restaurat și verificat SHA-256 într-un container `--network none`, migrări Flyway aditive (expand-first) și înlocuire atomică prin `mv`",
+        "tradeoff": "Arhitectură optimă: `reload` păstrează conexiunile celorlalte site-uri, restaurarea fără rețea garantează că dump-ul nu e corupt și nu trimite emailuri/webhook-uri reale, iar migrarea aditivă permite revenirea la JAR-ul anterior."
+      },
+      {
+        "label": "Oprirea globală `systemctl stop nginx`, copierea directă cu `cp` peste JAR-ul aflat în execuție și `spring.jpa.hibernate.ddl-auto=update`",
+        "tradeoff": "`stop nginx` doboară toate aplicațiile de pe VPS, suprascrierea unui JAR deschis poate corupe încărcarea claselor în JVM, iar `ddl-auto=update` face modificări necontrolate fără istoric."
+      },
+      {
+        "label": "Rularea `flyway clean` urmată de `flyway migrate` și ștergerea coloanelor vechi în aceeași lansare, păstrând doar un fișier `.sql` netestat ca backup",
+        "tradeoff": "`flyway clean` șterge datele de producție, iar eliminarea imediată a coloanelor face imposibil rollback-ul la JAR-ul precedent."
+      },
+      {
+        "label": "Expunerea portului PostgreSQL `5432` pe `0.0.0.0` pentru a rula migrarea și testele de integrare direct de pe laptopul local pe baza de producție",
+        "tradeoff": "Expune baza de date pe internetul public și riscă poluarea sau ștergerea datelor reale cu suitele de test."
+      }
+    ]
+  }
+]

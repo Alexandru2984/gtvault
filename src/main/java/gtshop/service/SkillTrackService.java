@@ -4,6 +4,9 @@ import gtshop.game.Badge;
 import gtshop.game.Economy;
 import gtshop.game.QuestCatalog.Action;
 import gtshop.game.SkillBank;
+import gtshop.game.SkillBank.ArchLab;
+import gtshop.game.SkillBank.ArchLabOption;
+import gtshop.game.SkillBank.PreparedArchLab;
 import gtshop.game.SkillBank.PreparedBug;
 import gtshop.game.SkillBank.PreparedModule;
 import gtshop.game.SkillBank.PreparedQuestion;
@@ -12,14 +15,18 @@ import gtshop.game.SkillBank.SkillTrack;
 import gtshop.model.TxType;
 import gtshop.model.UserProfile;
 import gtshop.web.ApiException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -65,6 +72,8 @@ public class SkillTrackService {
     public Map<String, Object> overview(Optional<String> userId) {
         Map<String, Completion> completions = userId.map(this::loadCompletions).orElse(Map.of());
         Map<String, Integer> bugWinsByTrack = userId.map(this::loadBugWinsByTrack).orElse(Map.of());
+        Map<String, Boolean> labOptimalById = userId.map(this::loadLabOptimalById).orElse(Map.of());
+        Map<String, Integer> completedByTrack = new HashMap<>();
         List<Map<String, Object>> trackViews = new ArrayList<>();
         int completedTotal = 0;
         String dominantTrackId = null;
@@ -101,14 +110,21 @@ public class SkillTrackService {
                 mods.add(mv);
                 prevDone = done;
             }
+            completedByTrack.put(t.id(), trackCompleted);
+            ArchLab trackLab = bank.labs().stream().filter(l -> l.trackId().equals(t.id())).findFirst().orElse(null);
+            boolean labDone = trackLab != null && Boolean.TRUE.equals(labOptimalById.get(trackLab.id()));
+            if (labDone && trackLab != null) {
+                trackSkillXp += trackLab.rewardPoints();
+            }
             if (trackCompleted == t.modules().size()) {
                 trackSkillXp += t.trackBonus();
             }
-            if (trackSkillXp > bestTrackScore && (trackCompleted > 0 || bugWinsByTrack.getOrDefault(t.id(), 0) > 0)) {
+            if (trackSkillXp > bestTrackScore && (trackCompleted > 0 || bugWinsByTrack.getOrDefault(t.id(), 0) > 0 || labDone)) {
                 bestTrackScore = trackSkillXp;
                 dominantTrackId = t.id();
             }
             int mastery = (int) Math.round(trackCompleted * 100.0 / t.modules().size());
+            boolean mastered = trackCompleted == t.modules().size();
             Map<String, Object> tv = new LinkedHashMap<>();
             tv.put("id", t.id());
             tv.put("title", t.title());
@@ -124,9 +140,38 @@ public class SkillTrackService {
             tv.put("rankTitle", rankTitle(trackCompleted));
             tv.put("skillXp", trackSkillXp);
             tv.put("bugHunterSolves", bugWinsByTrack.getOrDefault(t.id(), 0));
-            tv.put("mastered", trackCompleted == t.modules().size());
+            tv.put("mastered", mastered);
+            tv.put("labId", trackLab == null ? null : trackLab.id());
+            tv.put("labUnlocked", trackCompleted >= 1);
+            tv.put("labCompleted", labDone);
+            tv.put("certificateUnlocked", trackCompleted >= 1);
+            tv.put("certificateArchitect", mastered && labDone);
+            tv.put("certificateCode", userId.isPresent() && trackCompleted >= 1
+                    ? certCode(userId.get(), t.id(), trackCompleted, labDone) : null);
             tv.put("modules", mods);
             trackViews.add(tv);
+        }
+
+        List<Map<String, Object>> labViews = new ArrayList<>();
+        int labsSolved = 0;
+        for (ArchLab lab : bank.labs()) {
+            SkillTrack t = bank.track(lab.trackId());
+            int trackDone = completedByTrack.getOrDefault(lab.trackId(), 0);
+            boolean done = Boolean.TRUE.equals(labOptimalById.get(lab.id()));
+            if (done) labsSolved++;
+            Map<String, Object> lv = new LinkedHashMap<>();
+            lv.put("id", lab.id());
+            lv.put("trackId", lab.trackId());
+            lv.put("trackTitle", t == null ? lab.trackId() : t.title());
+            lv.put("trackIcon", t == null ? "🏛️" : t.icon());
+            lv.put("trackColor", t == null ? "#244bea" : t.color());
+            lv.put("title", lab.title());
+            lv.put("scenario", lab.scenario());
+            lv.put("constraints", lab.constraints());
+            lv.put("rewardPoints", lab.rewardPoints());
+            lv.put("unlocked", trackDone >= 1);
+            lv.put("completed", done);
+            labViews.add(lv);
         }
 
         int dailyUsed = userId.map(id -> counters.get(id, DAILY_MODULES_COUNTER)).orElse(0);
@@ -140,11 +185,14 @@ public class SkillTrackService {
         summary.put("dailyRewardLimit", Economy.SKILL_MODULES_PER_DAY);
         summary.put("dailyRewardsLeft", Math.max(0, Economy.SKILL_MODULES_PER_DAY - dailyUsed));
         summary.put("bugHunterSolves", bugSolves);
+        summary.put("archLabsSolved", labsSolved);
+        summary.put("totalArchLabs", bank.labs().size());
         summary.put("dominantTrack", dominant == null ? null
                 : Map.of("id", dominant.id(), "title", dominant.title(), "icon", dominant.icon(), "color", dominant.color(), "guildId", dominant.guildId()));
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("tracks", trackViews);
+        res.put("labs", labViews);
         res.put("summary", summary);
         res.put("bugHunter", bugHunterState(userId));
         return res;
@@ -189,6 +237,7 @@ public class SkillTrackService {
         out.put("completedModules", completedTotal);
         out.put("totalModules", bank.totalModules());
         out.put("bugHunterWins", bugWins.values().stream().mapToInt(Integer::intValue).sum());
+        out.put("archLabsSolved", loadLabOptimalById(userId).values().stream().filter(Boolean::booleanValue).count());
         out.put("dominantTrackId", dominantId);
         out.put("tracks", tracks);
         return out;
@@ -525,5 +574,154 @@ public class SkillTrackService {
                 FROM bug_hunter_attempts WHERE user_id = ? AND game_date = ?
                 """, userId, Date.valueOf(day));
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.getFirst());
+    }
+
+    // ------------------------------------------------------------------ Laborator de Arhitectura (System Design)
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> labDetail(String labId, Optional<String> userId) {
+        PreparedArchLab pl = bank.prepareLab(labId, userId.orElse("public"));
+        if (pl == null) {
+            throw ApiException.notFound("Scenariul de arhitectură nu a fost găsit.");
+        }
+        Map<String, Completion> completions = userId.map(this::loadCompletions).orElse(Map.of());
+        boolean unlocked = pl.track().modules().stream().anyMatch(m -> completions.containsKey(m.id()));
+        boolean completed = userId.map(uid -> Boolean.TRUE.equals(loadLabOptimalById(uid).get(pl.source().id()))).orElse(false);
+
+        List<Map<String, Object>> opts = new ArrayList<>(pl.options().size());
+        for (int i = 0; i < pl.options().size(); i++) {
+            ArchLabOption opt = pl.options().get(i);
+            Map<String, Object> om = new LinkedHashMap<>();
+            om.put("index", i);
+            om.put("label", opt.label());
+            if (completed) {
+                om.put("tradeoff", opt.tradeoff());
+                om.put("optimal", i == pl.optimalIndex());
+            }
+            opts.add(om);
+        }
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("id", pl.source().id());
+        res.put("trackId", pl.track().id());
+        res.put("trackTitle", pl.track().title());
+        res.put("trackIcon", pl.track().icon());
+        res.put("trackColor", pl.track().color());
+        res.put("title", pl.source().title());
+        res.put("scenario", pl.source().scenario());
+        res.put("constraints", pl.source().constraints());
+        res.put("rewardPoints", pl.source().rewardPoints());
+        res.put("version", pl.version());
+        res.put("unlocked", unlocked);
+        res.put("completed", completed);
+        res.put("optimalIndex", completed ? pl.optimalIndex() : null);
+        res.put("requiresLogin", userId.isEmpty());
+        res.put("options", opts);
+        return res;
+    }
+
+    @Transactional
+    public Map<String, Object> submitLab(String userId, String labId, String version, Integer optionIndex) {
+        UserProfile user = wallet.lock(userId);
+        WalletService.requireVerified(user);
+        PreparedArchLab pl = bank.prepareLab(labId, userId);
+        if (pl == null) {
+            throw ApiException.notFound("Scenariul de arhitectură nu a fost găsit.");
+        }
+        if (version == null || !version.equals(pl.version())) {
+            throw new ApiException(HttpStatus.CONFLICT, "LAB_CHANGED",
+                    "Scenariul s-a actualizat. Reîncarcă dialogul înainte de trimitere.");
+        }
+        if (optionIndex == null || optionIndex < 0 || optionIndex >= pl.options().size()) {
+            throw ApiException.badRequest("Selectează una dintre arhitecturile propuse.");
+        }
+        Map<String, Completion> completions = loadCompletions(userId);
+        boolean unlocked = pl.track().modules().stream().anyMatch(m -> completions.containsKey(m.id()));
+        if (!unlocked) {
+            throw new ApiException(HttpStatus.CONFLICT, "LAB_LOCKED",
+                    "Promovează mai întâi cel puțin Nivelul 1 (Inițiat) din traseul „" + pl.track().title() + "”.");
+        }
+
+        boolean optimal = optionIndex == pl.optimalIndex();
+        boolean alreadyOptimal = Boolean.TRUE.equals(loadLabOptimalById(userId).get(pl.source().id()));
+        int reward = 0;
+        List<Badge> unlockedBadges = List.of();
+        Instant now = time.now();
+
+        if (optimal && !alreadyOptimal) {
+            reward = pl.source().rewardPoints();
+            int updated = jdbc.update("""
+                    INSERT INTO architecture_lab_completions (user_id, lab_id, track_id, selected_option, optimal, reward_points, completed_at)
+                    VALUES (?, ?, ?, ?, true, ?, ?)
+                    ON CONFLICT (user_id, lab_id) DO UPDATE
+                        SET selected_option = EXCLUDED.selected_option, optimal = true,
+                            reward_points = EXCLUDED.reward_points, completed_at = EXCLUDED.completed_at
+                        WHERE NOT architecture_lab_completions.optimal
+                    """, userId, pl.source().id(), pl.track().id(), optionIndex, reward, Timestamp.from(now));
+            if (updated == 1) {
+                wallet.credit(user, reward, TxType.ARCH_LAB_REWARD, "Laborator de arhitectură: " + pl.source().title());
+                quests.track(user, Action.SOLVE_QUIZ, 1);
+                unlockedBadges = badges.evaluate(user, Badge.SYSTEM_ARCHITECT);
+            } else {
+                reward = 0;
+                alreadyOptimal = true;
+            }
+        } else if (!optimal && !alreadyOptimal) {
+            jdbc.update("""
+                    INSERT INTO architecture_lab_completions (user_id, lab_id, track_id, selected_option, optimal, reward_points, completed_at)
+                    VALUES (?, ?, ?, ?, false, 0, ?)
+                    ON CONFLICT (user_id, lab_id) DO UPDATE
+                        SET selected_option = EXCLUDED.selected_option, completed_at = EXCLUDED.completed_at
+                        WHERE NOT architecture_lab_completions.optimal
+                    """, userId, pl.source().id(), pl.track().id(), optionIndex, Timestamp.from(now));
+        }
+
+        List<Map<String, Object>> analysis = new ArrayList<>(pl.options().size());
+        for (int i = 0; i < pl.options().size(); i++) {
+            ArchLabOption opt = pl.options().get(i);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("index", i);
+            item.put("label", opt.label());
+            item.put("tradeoff", opt.tradeoff());
+            item.put("optimal", i == pl.optimalIndex());
+            analysis.add(item);
+        }
+
+        String msg = optimal
+                ? (reward > 0 ? "Arhitectură optimă aleasă! Ai câștigat +" + reward + " AP. 🏛️"
+                : "Arhitectură optimă! Recompensa acestui scenariu a fost deja revendicată.")
+                : "Această variantă introduce riscuri în producție. Analizează compromisurile de mai jos și încearcă din nou!";
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("success", true);
+        res.put("optimal", optimal);
+        res.put("alreadyCompleted", alreadyOptimal);
+        res.put("selectedIndex", optionIndex);
+        res.put("optimalIndex", pl.optimalIndex());
+        res.put("rewardPoints", reward);
+        res.put("options", analysis);
+        res.put("message", msg);
+        res.put("newBalance", user.getActivityPoints());
+        res.put("badgesUnlocked", unlockedBadges.stream().map(Badge::name).toList());
+        return res;
+    }
+
+    private Map<String, Boolean> loadLabOptimalById(String userId) {
+        Map<String, Boolean> map = new HashMap<>();
+        jdbc.query("SELECT lab_id, optimal FROM architecture_lab_completions WHERE user_id = ?", rs -> {
+            map.put(rs.getString("lab_id"), rs.getBoolean("optimal"));
+        }, userId);
+        return map;
+    }
+
+    private static String certCode(String userId, String trackId, int level, boolean labDone) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(("GT-CERT|" + userId + "|" + trackId + "|L" + level + "|" + labDone)
+                    .getBytes(StandardCharsets.UTF_8));
+            return "GT-" + HexFormat.of().formatHex(digest).substring(0, 10).toUpperCase(Locale.ROOT);
+        } catch (Exception e) {
+            return "GT-CERT";
+        }
     }
 }
