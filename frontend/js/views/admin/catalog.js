@@ -4,6 +4,7 @@ import { apAmount, skeletonPage, emptyState, FULFILLMENT } from '../../component
 import { num, plural } from '../../format.js';
 import { navigate, reload, setQuery } from '../../router.js';
 import { busy, toastOk } from '../../ui.js';
+import { icon } from '../../icons.js';
 
 const IMAGES = [
   ['images/gt-logo.svg', 'Sigla RewardHub'], ['images/products/agenda.svg', 'Agendă'],
@@ -71,7 +72,7 @@ export async function adminCatalog(root, { query, signal, active, openDialog }) 
     return () => offs.forEach((off) => off());
   }
 
-  const product = editing ? editor.product : { name: '', description: '', fullDescription: '', price: 500, image: 'images/gt-logo.svg', category: '', stockCount: 0, active: false, new: false, fulfillment: 'DIGITAL', maxPerOrder: 5, minTier: '' };
+  const product = editing ? editor.product : { name: '', description: '', fullDescription: '', price: 500, image: 'images/gt-logo.svg', category: '', stockCount: 0, active: false, new: false, fulfillment: 'DIGITAL', maxPerOrder: 5, minTier: '', minXp: 0, minActivityDays: 0 };
   const badge = product.fulfillment === 'BADGE';
   const categories = [...new Set(rows.map((row) => row.category))].sort();
   const pictures = [...IMAGES];
@@ -88,6 +89,9 @@ export async function adminCatalog(root, { query, signal, active, openDialog }) 
         <div class="field"><label for="catalog-fulfillment">Tipul de livrare</label><select class="select" id="catalog-fulfillment" name="fulfillment" ${badge ? 'disabled' : ''}>${options(badge ? [['BADGE', 'Insignă Hero']] : [['DIGITAL', 'Digital · voucher'], ['PHYSICAL', 'Livrare fizică']], product.fulfillment)}</select></div>
         <div class="field"><label for="catalog-maximum">Limită per comandă</label><input class="input" id="catalog-maximum" name="maxPerOrder" type="number" value="${product.maxPerOrder}" required min="1" max="99" step="1" ${badge ? 'readonly' : ''}></div>
         <div class="field"><label for="catalog-tier">Nivel minim</label><select class="select" id="catalog-tier" name="minTier">${options(TIERS.map((value) => [value, value || 'Orice nivel']), product.minTier || '')}</select></div>
+        <div class="field"><label for="catalog-min-xp">XP minim din activitate</label><input class="input" id="catalog-min-xp" name="minXp" type="number" value="${product.minXp || 0}" required min="0" max="1000000" step="1" aria-describedby="catalog-eligibility-hint"></div>
+        <div class="field"><label for="catalog-min-days">Zile active minime</label><input class="input" id="catalog-min-days" name="minActivityDays" type="number" value="${product.minActivityDays || 0}" required min="0" max="365" step="1" aria-describedby="catalog-eligibility-hint"></div>
+        <span class="hint span-2" id="catalog-eligibility-hint">Praguri anti-abuz pentru premiile valoroase: doar XP-ul și zilele cu activitate reală contează (nu cadourile sau ajustările). 0 = fără prag.</span>
         ${creating ? html`<div class="field"><label for="catalog-initial-stock">Stoc inițial</label><input class="input" id="catalog-initial-stock" name="stockCount" type="number" value="0" required min="0" max="1000000" step="1"></div>` : ''}
       </div><label class="check"><input type="checkbox" name="active" ${product.active ? 'checked' : ''}> Produs activ în magazin</label><label class="check"><input type="checkbox" name="isNew" ${product.new ? 'checked' : ''}> Marchează ca nou</label>
       <div data-editor-error></div><div class="row"><button class="btn btn-primary" type="submit">${creating ? 'Creează produsul' : 'Salvează produsul'}</button><button class="btn btn-ghost" type="button" data-editor-reload>${creating ? 'Resetează formularul' : 'Încarcă produsul actual'}</button></div>
@@ -100,13 +104,14 @@ export async function adminCatalog(root, { query, signal, active, openDialog }) 
   function draft() {
     const value = formData(form);
     return { ...value, fulfillment: badge ? 'BADGE' : value.fulfillment, price: Number(value.price), maxPerOrder: Number(value.maxPerOrder),
+      minXp: Number(value.minXp), minActivityDays: Number(value.minActivityDays),
       active: form.elements.namedItem('active').checked, isNew: form.elements.namedItem('isNew').checked,
       ...(creating ? { stockCount: Number(value.stockCount) } : { version: editor.version }) };
   }
   function preview() {
     if (!active()) return;
     const value = draft();
-    mount(qs('[data-product-preview]', root), html`<article class="card card-pad stack catalog-product-preview"><img src="${imgSrc(value.image)}" alt="" width="300" height="180"><div class="row"><span class="tag ${value.active ? 'tag-success' : ''}">${value.active ? 'Activ' : 'Inactiv'}</span>${value.isNew ? html`<span class="tag tag-brand">Nou</span>` : ''}</div><p class="small muted">${value.category || 'Categorie'}</p><h3>${value.name || 'Numele produsului'}</h3><p>${value.description || 'Descrierea scurtă a produsului.'}</p>${apAmount(value.price)}<p class="small muted">${FULFILLMENT[value.fulfillment]?.label || value.fulfillment} · maximum ${num(value.maxPerOrder)}/comandă · stoc ${num(creating ? value.stockCount : product.stockCount)}</p>${value.minTier ? html`<span class="tag">De la ${value.minTier}</span>` : ''}<details><summary>Descriere completă</summary><p class="catalog-full-description mt-1">${value.fullDescription || 'Detaliile produsului.'}</p></details></article>`);
+    mount(qs('[data-product-preview]', root), html`<article class="card card-pad stack catalog-product-preview"><img src="${imgSrc(value.image)}" alt="" width="300" height="180"><div class="row"><span class="tag ${value.active ? 'tag-success' : ''}">${value.active ? 'Activ' : 'Inactiv'}</span>${value.isNew ? html`<span class="tag tag-brand">Nou</span>` : ''}</div><p class="small muted">${value.category || 'Categorie'}</p><h3>${value.name || 'Numele produsului'}</h3><p>${value.description || 'Descrierea scurtă a produsului.'}</p>${apAmount(value.price)}<p class="small muted">${FULFILLMENT[value.fulfillment]?.label || value.fulfillment} · maximum ${num(value.maxPerOrder)}/comandă · stoc ${num(creating ? value.stockCount : product.stockCount)}</p>${value.minTier ? html`<span class="tag">De la ${value.minTier}</span>` : ''}${value.minXp || value.minActivityDays ? html`<span class="tag">${icon('lock')} ${num(value.minXp)} XP · ${num(value.minActivityDays)} zile active</span>` : ''}<details><summary>Descriere completă</summary><p class="catalog-full-description mt-1">${value.fullDescription || 'Detaliile produsului.'}</p></details></article>`);
     imageFallback();
   }
   async function discard() {

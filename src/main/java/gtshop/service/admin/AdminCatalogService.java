@@ -70,11 +70,13 @@ public class AdminCatalogService {
 
     public record RewardForm(String name, String description, String fullDescription, Integer price, String image,
                              String category, Integer stockCount, Boolean active, Boolean isNew, String fulfillment,
-                             Integer maxPerOrder, String minTier, String version, Integer expectedStock) {}
+                             Integer maxPerOrder, String minTier, String version, Integer expectedStock,
+                             Integer minXp, Integer minActivityDays) {}
 
     /** Stocul este separat de metadate: o vânzare nu invalidează editarea descrierii. */
     private record Metadata(String id, String name, String description, String fullDescription, int price, String image,
-                            String category, boolean active, boolean isNew, String fulfillment, int maxPerOrder, String minTier) {}
+                            String category, boolean active, boolean isNew, String fulfillment, int maxPerOrder, String minTier,
+                            int minXp, int minActivityDays) {}
     public record Editor(Reward product, String version) {}
 
     @Transactional(readOnly = true)
@@ -87,7 +89,7 @@ public class AdminCatalogService {
     public List<Map<String, Object>> rewards() {
         return jdbc.queryForList("""
                 SELECT w.id, w.name, w.description, w.full_description, w.price, w.image, w.category, w.stock_count,
-                       w.active, w.is_new, w.fulfillment, w.max_per_order, w.min_tier, w.created_at,
+                       w.active, w.is_new, w.fulfillment, w.max_per_order, w.min_tier, w.min_xp, w.min_activity_days, w.created_at,
                        (SELECT coalesce(sum(p.quantity), 0) FROM purchase_records p JOIN orders o ON o.id = p.order_id
                         WHERE p.reward_id = w.id AND o.status <> 'CANCELLED' AND o.created_at > ?) AS sold_last_30_days,
                        (SELECT count(*) FROM wishlist_items wi WHERE wi.reward_id = w.id) AS wishlist_count,
@@ -237,6 +239,20 @@ public class AdminCatalogService {
             }
             r.setMinTier(tier);
         }
+        if (creating || f.minXp() != null) {
+            int minXp = f.minXp() == null ? 0 : f.minXp();
+            if (minXp < 0 || minXp > MAX_PRICE) {
+                throw ApiException.badRequest("Pragul de XP trebuie să fie între 0 și " + MAX_PRICE + ".");
+            }
+            r.setMinXp(minXp);
+        }
+        if (creating || f.minActivityDays() != null) {
+            int days = f.minActivityDays() == null ? 0 : f.minActivityDays();
+            if (days < 0 || days > 365) {
+                throw ApiException.badRequest("Zilele minime de activitate trebuie să fie între 0 și 365.");
+            }
+            r.setMinActivityDays(days);
+        }
     }
 
     private String newRewardId(String name) {
@@ -250,7 +266,8 @@ public class AdminCatalogService {
 
     private String version(Reward reward) {
         Metadata metadata = new Metadata(reward.getId(), reward.getName(), reward.getDescription(), reward.getFullDescription(), reward.getPrice(),
-                reward.getImage(), reward.getCategory(), reward.isActive(), reward.isNew(), reward.getFulfillment(), reward.getMaxPerOrder(), reward.getMinTier());
+                reward.getImage(), reward.getCategory(), reward.isActive(), reward.isNew(), reward.getFulfillment(), reward.getMaxPerOrder(), reward.getMinTier(),
+                reward.getMinXp(), reward.getMinActivityDays());
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(metadata)));
         } catch (NoSuchAlgorithmException | JacksonException e) {
@@ -259,7 +276,8 @@ public class AdminCatalogService {
     }
 
     private static String summary(Reward r) {
-        return r.getName() + " | " + r.getPrice() + " AP | stoc " + r.getStockCount() + " | " + (r.isActive() ? "activ" : "inactiv");
+        return r.getName() + " | " + r.getPrice() + " AP | stoc " + r.getStockCount() + " | " + (r.isActive() ? "activ" : "inactiv")
+                + (r.getMinXp() > 0 || r.getMinActivityDays() > 0 ? " | eligibil de la " + r.getMinXp() + " XP / " + r.getMinActivityDays() + " zile" : "");
     }
 
     // ================================================================== oferte flash

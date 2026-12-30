@@ -222,6 +222,61 @@ public class AdminOrderService {
                 "message", "Voucher validat: " + row.get("reward_name") + ".");
     }
 
+    // ------------------------------------------------------------------ export
+
+    static final int EXPORT_LIMIT = 5000;
+
+    /**
+     * Fulfilment-oriented CSV: no e-mail, phone or street address. Physical orders keep recipient name, city and
+     * county so the export remains useful for courier reconciliation; the full address stays in the order screen.
+     */
+    @Transactional
+    public byte[] exportCsv(String status) {
+        if (status != null && !status.isBlank() && !OrderService.STATUS_LABELS.containsKey(status)) {
+            throw ApiException.badRequest("Status invalid.");
+        }
+        String st = status == null || status.isBlank() ? null : status;
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT o.id, o.created_at, o.status, o.total, o.requires_shipping, o.tracking_code, o.shipping_name,
+                       o.shipping_city, o.shipping_county, o.user_id,
+                       (SELECT coalesce(sum(p.quantity), 0) FROM purchase_records p WHERE p.order_id = o.id) AS item_count,
+                       (SELECT string_agg(p.quantity || 'x ' || p.reward_name, '; ' ORDER BY p.reward_name)
+                        FROM purchase_records p WHERE p.order_id = o.id) AS items
+                FROM orders o
+                WHERE (CAST(? AS varchar) IS NULL OR o.status = ?)
+                ORDER BY o.created_at DESC, o.id DESC LIMIT ?""", st, st, EXPORT_LIMIT + 1);
+        boolean truncated = rows.size() > EXPORT_LIMIT;
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        csv.append(String.join(",", List.of("ID comanda", "Creata (UTC)", "Status", "Total AP", "Bucati", "Produse", "Livrare fizica",
+                "AWB", "Destinatar", "Oras", "Judet", "ID membru").stream().map(AdminOrderService::csvText).toList())).append("\r\n");
+        for (Map<String, Object> row : rows.subList(0, Math.min(rows.size(), EXPORT_LIMIT))) {
+            Object created = row.get("created_at");
+            String createdText = created instanceof Timestamp ts ? ts.toInstant().toString() : String.valueOf(created);
+            csv.append(String.join(",", csvText(row.get("id")), csvText(createdText), csvText(row.get("status")),
+                    number(row.get("total")), number(row.get("item_count")), csvText(row.get("items")),
+                    Boolean.TRUE.equals(row.get("requires_shipping")) ? "DA" : "NU", csvText(row.get("tracking_code")),
+                    csvText(row.get("shipping_name")), csvText(row.get("shipping_city")), csvText(row.get("shipping_county")),
+                    csvText(row.get("user_id")))).append("\r\n");
+        }
+        audit.record("ORDERS_EXPORT_CSV", "ORDER", null, Math.min(rows.size(), EXPORT_LIMIT) + " comenzi"
+                + (st != null ? " (status " + st + ")" : "") + (truncated ? ", trunchiat la " + EXPORT_LIMIT : ""));
+        return csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Quotes every text cell and neutralises spreadsheet formulas (CSV injection). */
+    static String csvText(Object value) {
+        String text = value == null ? "" : value.toString();
+        if (!text.isEmpty() && ("=+-@\t\r\n".indexOf(text.charAt(0)) >= 0
+                || text.stripLeading().length() > 0 && "=+-@".indexOf(text.stripLeading().charAt(0)) >= 0)) {
+            text = "'" + text;
+        }
+        return "\"" + text.replace("\"", "\"\"") + "\"";
+    }
+
+    private static String number(Object value) {
+        return value instanceof Number n ? String.valueOf(n.longValue()) : "";
+    }
+
     // ------------------------------------------------------------------ utilitare
 
     private AdminOrderView view(ShopOrder o) {

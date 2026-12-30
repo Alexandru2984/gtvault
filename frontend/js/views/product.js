@@ -77,6 +77,9 @@ export default async function product({ root, params, signal, alive }) {
 
         <div class="buy-box">
           ${r.minTier ? html`<div class="callout is-warning">${icon('lock')}<span>Disponibil începând cu nivelul <strong>${tierName(r.minTier)}</strong>. Urci de nivel acumulând XP din activități.</span></div>` : ''}
+          ${r.minXp || r.minActivityDays ? html`<div class="callout" data-eligibility>${icon('shield')}<span>Premiu pentru membrii activi:
+            ${r.minXp ? html`cel puțin <strong>${num(r.minXp)} XP</strong> din activitate` : ''}${r.minXp && r.minActivityDays ? ' și ' : ''}${r.minActivityDays ? html`activitate în <strong>${plural(r.minActivityDays, 'zi diferită', 'zile diferite')}</strong>` : ''}.
+            Cadourile și ajustările de sold nu se iau în calcul.</span></div>` : ''}
           ${r.inStock ? html`
             <div class="row-between small">
               <span class="${r.lowStock ? 'pcard-stock' : 'muted'}">${r.lowStock ? `Doar ${plural(r.stockCount, 'bucată rămasă', 'bucăți rămase')}!` : r.fulfillment === 'PHYSICAL' ? 'În stoc · livrare prin curier' : 'Disponibil · livrare instant'}</span>

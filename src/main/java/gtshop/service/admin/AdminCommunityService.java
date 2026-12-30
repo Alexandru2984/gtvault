@@ -1,17 +1,26 @@
 package gtshop.service.admin;
 
+import gtshop.game.Tiers;
 import gtshop.model.RewardProposal;
 import gtshop.repository.RewardProposalRepository;
+import gtshop.service.GuildService;
 import gtshop.service.NotificationService;
 import gtshop.service.ProposalService;
 import gtshop.service.TimeService;
+import gtshop.util.Ids;
 import gtshop.util.InputSanitizer;
 import gtshop.web.ApiException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -224,5 +233,117 @@ public class AdminCommunityService {
         r.put("recipients", sent);
         r.put("message", "Anunț trimis către " + sent + " membri.");
         return r;
+    }
+
+    // ------------------------------------------------------------------ anunturi tintite
+
+    public record AnnouncementForm(String title, String body, String link, String guild, String minTier, Boolean verifiedOnly,
+                                   String previewVersion) {}
+
+    private record Audience(String title, String body, String link, String guild, String minTier, int minXp, boolean verifiedOnly) {}
+
+    private static final String AUDIENCE_SQL = """
+            FROM users u LEFT JOIN notification_preferences p ON p.user_id = u.id
+            WHERE NOT u.banned AND coalesce(p.announcements, true)
+              AND (CAST(? AS varchar) IS NULL OR coalesce(u.guild_id, 'JAVA_KNIGHTS') = ?)
+              AND u.total_points_earned >= ?
+              AND (NOT ? OR u.email_verified_at IS NOT NULL)""";
+
+    private Audience audience(AnnouncementForm f) {
+        if (f == null) {
+            throw ApiException.badRequest("Completează anunțul.");
+        }
+        String title = InputSanitizer.cleanText(f.title(), 3, 140, "Titlul");
+        String body = InputSanitizer.cleanOptional(f.body(), 500, "Mesajul");
+        String link = f.link() == null || f.link().isBlank() ? null : f.link().trim();
+        if (link != null && !link.matches("^#/[A-Za-z0-9/_-]{0,120}$")) {
+            throw ApiException.badRequest("Link-ul trebuie să fie o pagină din site (ex: #/magazin).");
+        }
+        String guild = f.guild() == null || f.guild().isBlank() ? null : f.guild().trim().toUpperCase(Locale.ROOT);
+        if (guild != null && GuildService.byId(guild) == null) {
+            throw ApiException.badRequest("Breaslă invalidă.");
+        }
+        String tierCode = f.minTier() == null || f.minTier().isBlank() ? null : f.minTier().trim().toUpperCase(Locale.ROOT);
+        Tiers.Tier tier = tierCode == null ? null : Tiers.ALL.stream().filter(t -> t.code().equals(tierCode)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest("Nivel minim invalid."));
+        return new Audience(title, body, link, guild, tier == null ? null : tier.code(), tier == null ? 0 : tier.minXp(),
+                Boolean.TRUE.equals(f.verifiedOnly()));
+    }
+
+    private int countRecipients(Audience a) {
+        Integer n = jdbc.queryForObject("SELECT count(*) " + AUDIENCE_SQL, Integer.class, a.guild(), a.guild(), a.minXp(), a.verifiedOnly());
+        return n == null ? 0 : n;
+    }
+
+    /** The version binds the exact content and audience size the administrator confirmed. */
+    private static String previewVersion(Audience a, int recipients) {
+        String canonical = String.join("\u001f", a.title(), String.valueOf(a.body()), String.valueOf(a.link()), String.valueOf(a.guild()),
+                String.valueOf(a.minTier()), String.valueOf(a.verifiedOnly()), String.valueOf(recipients));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponibil", e);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> previewAnnouncement(AnnouncementForm form) {
+        Audience a = audience(form);
+        int recipients = countRecipients(a);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("recipients", recipients);
+        out.put("previewVersion", previewVersion(a, recipients));
+        out.put("title", a.title());
+        out.put("body", a.body());
+        out.put("link", a.link());
+        out.put("guild", a.guild());
+        out.put("minTier", a.minTier());
+        out.put("verifiedOnly", a.verifiedOnly());
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> sendAnnouncement(AnnouncementForm form) {
+        audit.lockActor();
+        Audience a = audience(form);
+        if (form.previewVersion() == null || !form.previewVersion().matches("[0-9a-f]{64}")) {
+            throw ApiException.badRequest("ANNOUNCEMENT_PREVIEW_REQUIRED", "Previzualizează anunțul și confirmă destinatarii înainte de trimitere.");
+        }
+        int expected = countRecipients(a);
+        if (!previewVersion(a, expected).equals(form.previewVersion())) {
+            throw new ApiException(HttpStatus.CONFLICT, "ANNOUNCEMENT_CHANGED",
+                    "Conținutul sau numărul destinatarilor s-a schimbat de la previzualizare. Previzualizează din nou.");
+        }
+        Timestamp now = Timestamp.from(time.now());
+        int sent = jdbc.update("""
+                INSERT INTO notifications (id, user_id, type, title, body, icon, link, is_read, created_at)
+                SELECT 'ntf-' || replace(gen_random_uuid()::text, '-', ''), u.id, 'ANNOUNCEMENT', ?, ?, '📣', ?, false, ?
+                """ + AUDIENCE_SQL, a.title(), a.body(), a.link(), now, a.guild(), a.guild(), a.minXp(), a.verifiedOnly());
+        String id = Ids.prefixed("ann-");
+        jdbc.update("""
+                INSERT INTO admin_announcements (id, admin_id, title, body, link, target_guild, min_tier, verified_only, recipients_count, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", id, audit.actorId(), a.title(), a.body(), a.link(), a.guild(), a.minTier(),
+                a.verifiedOnly(), sent, now);
+        List<String> filters = new ArrayList<>();
+        if (a.guild() != null) filters.add("breasla " + a.guild());
+        if (a.minTier() != null) filters.add("nivel " + a.minTier() + "+");
+        if (a.verifiedOnly()) filters.add("doar email confirmat");
+        audit.record("ANNOUNCEMENT_SEND", "ANNOUNCEMENT", id, a.title() + " → " + sent + " membri"
+                + (filters.isEmpty() ? "" : " (" + String.join(", ", filters) + ")"));
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("success", true);
+        r.put("id", id);
+        r.put("recipients", sent);
+        r.put("message", "Anunț trimis către " + sent + " membri.");
+        return r;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> announcements() {
+        return jdbc.queryForList("""
+                SELECT a.id, a.title, a.body, a.link, a.target_guild, a.min_tier, a.verified_only, a.recipients_count, a.created_at,
+                       u.name AS admin_name
+                FROM admin_announcements a LEFT JOIN users u ON u.id = a.admin_id
+                ORDER BY a.created_at DESC, a.id DESC LIMIT 50""");
     }
 }

@@ -12,9 +12,14 @@ import gtshop.service.admin.AdminOrderService;
 import gtshop.service.admin.AdminUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -77,6 +82,12 @@ public class AdminController {
         return dashboard.stats();
     }
 
+    @GetMapping("/ledger-integrity")
+    @Operation(summary = "Verifică lanțul registrului AP față de soldurile conturilor")
+    public Map<String, Object> ledgerIntegrity() {
+        return dashboard.ledgerIntegrity();
+    }
+
     @GetMapping("/audit")
     @Operation(summary = "Jurnalul acțiunilor administrative")
     public Map<String, Object> audit(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size,
@@ -92,6 +103,19 @@ public class AdminController {
     public Map<String, Object> orders(@RequestParam(required = false) String status, @RequestParam(required = false) String q,
                                       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
         return orders.list(status, q, page, size);
+    }
+
+    @GetMapping(value = "/orders/export.csv", produces = "text/csv")
+    @RateLimit(name = "admin-export", limit = 20, windowSeconds = 3600)
+    @Operation(summary = "Export CSV al comenzilor (fără email, telefon sau adresă; consemnat în jurnal)")
+    public ResponseEntity<byte[]> exportOrders(@RequestParam(required = false) String status) {
+        byte[] body = orders.exportCsv(status);
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("comenzi-rewardhub.csv").build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .body(body);
     }
 
     @GetMapping("/orders/{id}")
@@ -264,6 +288,26 @@ public class AdminController {
     @Operation(summary = "Trimite un anunț tuturor membrilor activi")
     public Map<String, Object> broadcast(@RequestBody BroadcastRequest body) {
         return community.broadcast(body.title(), body.body(), body.link());
+    }
+
+    @GetMapping("/announcements")
+    @Operation(summary = "Istoricul anunțurilor țintite")
+    public List<Map<String, Object>> announcements() {
+        return community.announcements();
+    }
+
+    @PostMapping("/announcements/preview")
+    @RateLimit(name = "admin-write", limit = 300, windowSeconds = 60)
+    @Operation(summary = "Previzualizează un anunț: numărul exact de destinatari și versiunea de confirmare")
+    public Map<String, Object> previewAnnouncement(@RequestBody AdminCommunityService.AnnouncementForm body) {
+        return community.previewAnnouncement(body);
+    }
+
+    @PostMapping("/announcements")
+    @RateLimit(name = "admin-broadcast", limit = 5, windowSeconds = 3600)
+    @Operation(summary = "Trimite anunțul confirmat (bresălă, nivel minim, doar email confirmat)")
+    public Map<String, Object> sendAnnouncement(@RequestBody AdminCommunityService.AnnouncementForm body) {
+        return community.sendAnnouncement(body);
     }
 
     // ------------------------------------------------------------------ utilizatori

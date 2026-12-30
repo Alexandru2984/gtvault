@@ -36,6 +36,11 @@ public class AdminAudit {
         jdbc.queryForList("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", currentUser.requireId());
     }
 
+    /** Identitatea administratorului curent, pentru tabele care pastreaza autorul separat de jurnal. */
+    public String actorId() {
+        return currentUser.requireId();
+    }
+
     /** Se scrie in aceeasi tranzactie cu modificarea: daca modificarea esueaza, nici intrarea din jurnal nu ramane. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(String action, String targetType, String targetId, String details) {

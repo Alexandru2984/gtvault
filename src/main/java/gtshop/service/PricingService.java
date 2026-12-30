@@ -38,7 +38,13 @@ public class PricingService {
     /** Date necesare calculului (incarcate de apelant, eventual cu blocare). */
     public record Context(int userXp, int balance, Map<String, Reward> rewards, Map<String, FlashDeal> deals,
                           Map<String, Long> flashUnitsBought, Set<String> ownedBadgeRewards,
-                          PromoCode promo, String promoInput, boolean promoAlreadyUsed, Instant now) {}
+                          PromoCode promo, String promoInput, boolean promoAlreadyUsed, Instant now, int activityDays) {
+        public Context(int userXp, int balance, Map<String, Reward> rewards, Map<String, FlashDeal> deals,
+                       Map<String, Long> flashUnitsBought, Set<String> ownedBadgeRewards,
+                       PromoCode promo, String promoInput, boolean promoAlreadyUsed, Instant now) {
+            this(userXp, balance, rewards, deals, flashUnitsBought, ownedBadgeRewards, promo, promoInput, promoAlreadyUsed, now, 0);
+        }
+    }
 
     public Quote price(List<CartLine> cart, Context ctx) {
         Tiers.Tier tier = Tiers.forXp(ctx.userXp());
@@ -67,6 +73,11 @@ public class PricingService {
                 issue = r.getName() + ": maximum " + r.getMaxPerOrder() + " bucăți per comandă.";
             } else if (r.getMinTier() != null && tierLevel(r.getMinTier()) > tier.level()) {
                 issue = r.getName() + ": disponibil începând cu nivelul " + r.getMinTier() + ".";
+            } else if (r.getMinXp() > ctx.userXp()) {
+                issue = r.getName() + ": necesită cel puțin " + r.getMinXp() + " XP din activitate (ai " + ctx.userXp() + ").";
+            } else if (r.getMinActivityDays() > ctx.activityDays()) {
+                issue = r.getName() + ": necesită activitate în cel puțin " + r.getMinActivityDays()
+                        + " zile diferite (ai " + ctx.activityDays() + ").";
             } else if (Reward.FULFILLMENT_BADGE.equals(r.getFulfillment()) && ctx.ownedBadgeRewards().contains(r.getId())) {
                 issue = r.getName() + ": ai deja această insignă.";
             }

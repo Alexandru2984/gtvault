@@ -61,6 +61,9 @@ public class AdminDashboardService {
         economy.put("xpEarnedLast7Days", count("SELECT coalesce(sum(amount), 0) FROM point_transactions WHERE amount > 0 AND created_at > ? AND type IN (" + XP_IN + ")", week));
         economy.put("pointsSpentLast7Days", count("SELECT coalesce(-sum(amount), 0) FROM point_transactions WHERE amount < 0 AND created_at > ?", week));
         economy.put("adminAdjustmentsLast30Days", count("SELECT count(*) FROM point_transactions WHERE type = 'ADMIN_ADJUSTMENT' AND created_at > ?", month));
+        Map<String, Object> ledger = ledgerIntegrity();
+        economy.put("ledgerDiscrepancies", ledger.get("discrepancies"));
+        economy.put("ledgerHealthy", ledger.get("healthy"));
 
         Map<String, Object> catalog = new LinkedHashMap<>();
         catalog.put("activeProducts", count("SELECT count(*) FROM rewards WHERE active"));
@@ -105,6 +108,43 @@ public class AdminDashboardService {
         res.put("community", community);
         res.put("charts", charts);
         return res;
+    }
+
+    /**
+     * Order-independent AP ledger check. Each entry moves a balance from {@code balance_after - amount} to
+     * {@code balance_after}; for a consistent account those moves form one chain whose single unmatched end equals
+     * {@code users.activity_points}. Legacy opening balances are allowed because only the chain end is compared,
+     * and identical timestamps cannot produce false positives because no ordering is needed.
+     */
+    public static final String LEDGER_DISCREPANCIES_SQL = """
+            WITH ends AS (
+                SELECT user_id, balance_after AS v FROM point_transactions
+                EXCEPT ALL
+                SELECT user_id, balance_after - amount FROM point_transactions
+            ), chain AS (
+                SELECT user_id, count(*) AS ends, min(v) AS last_balance FROM ends GROUP BY user_id
+            )
+            SELECT u.id FROM users u LEFT JOIN chain c ON c.user_id = u.id
+            WHERE EXISTS (SELECT 1 FROM point_transactions t WHERE t.user_id = u.id)
+              AND (coalesce(c.ends, 0) > 1
+                   OR (c.ends = 1 AND u.activity_points <> c.last_balance)
+                   OR (c.ends IS NULL AND NOT EXISTS (SELECT 1 FROM point_transactions t
+                                                      WHERE t.user_id = u.id AND t.balance_after = u.activity_points)))""";
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> ledgerIntegrity() {
+        List<String> broken = jdbc.queryForList(LEDGER_DISCREPANCIES_SQL + " ORDER BY u.id LIMIT 1001", String.class);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("checkedAt", time.now());
+        out.put("discrepancies", Math.min(broken.size(), 1000));
+        out.put("truncated", broken.size() > 1000);
+        out.put("healthy", broken.isEmpty());
+        out.put("sampleUserIds", broken.stream().limit(20).toList());
+        out.put("untrackedBalances", count("""
+                SELECT count(*) FROM users u WHERE u.activity_points <> 0
+                  AND NOT EXISTS (SELECT 1 FROM point_transactions t WHERE t.user_id = u.id)"""));
+        out.put("transactions", count("SELECT count(*) FROM point_transactions"));
+        return out;
     }
 
     /** Serie zilnica completa (zilele fara activitate apar cu 0). */

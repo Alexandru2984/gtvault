@@ -38,6 +38,14 @@ public class Reward {
     @Column(name = "min_tier", length = 16)
     private String minTier;
 
+    /** XP total minim (activitate reala) necesar pentru cumparare; 0 = fara prag. */
+    @Column(name = "min_xp", nullable = false)
+    private int minXp;
+
+    /** Numar minim de zile distincte cu activitate XP; 0 = fara prag. */
+    @Column(name = "min_activity_days", nullable = false)
+    private int minActivityDays;
+
     @Column(name = "created_at", nullable = false)
     private java.time.Instant createdAt;
 
@@ -156,6 +164,10 @@ public class Reward {
     public void setMaxPerOrder(int maxPerOrder) { this.maxPerOrder = maxPerOrder; }
     public String getMinTier() { return minTier; }
     public void setMinTier(String minTier) { this.minTier = minTier; }
+    public int getMinXp() { return minXp; }
+    public void setMinXp(int minXp) { this.minXp = minXp; }
+    public int getMinActivityDays() { return minActivityDays; }
+    public void setMinActivityDays(int minActivityDays) { this.minActivityDays = minActivityDays; }
     public java.time.Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(java.time.Instant createdAt) { this.createdAt = createdAt; }
     public boolean isPhysical() { return FULFILLMENT_PHYSICAL.equals(fulfillment); }

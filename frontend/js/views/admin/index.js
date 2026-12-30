@@ -1,4 +1,4 @@
-import { get, post, enc, query as searchParams } from '../../api.js';
+import { get, post, enc, query as searchParams, API_BASE } from '../../api.js';
 import { apAmount, emptyState, orderStatusTag, ORDER_STATUS, skeletonPage } from '../../components.js';
 import { formData, html, join, mount, on, qs } from '../../dom.js';
 import { dateTime, num } from '../../format.js';
@@ -10,11 +10,12 @@ import { state, isAdmin, endSession } from '../../store.js';
 import { adminCatalog } from './catalog.js';
 import { adminPromotions } from './promotions.js';
 import { adminModeration } from './moderation.js';
+import { adminAnnouncements } from './announcements.js';
 
 const SECTIONS = {
   stats: ['Prezentare', 'grid'], orders: ['Comenzi', 'package'], rewards: ['Catalog', 'bag'],
   deals: ['Oferte', 'zap'], promos: ['Coduri promo', 'tag'], users: ['Membri', 'users'], moderation: ['Moderare', 'shield'],
-  audit: ['Jurnal', 'history'],
+  announcements: ['Anunțuri', 'megaphone'], audit: ['Jurnal', 'history'],
 };
 
 const adminPath = (section, params) => `/admin${section === 'stats' ? '' : `/${section}`}${searchParams(params)}`;
@@ -60,7 +61,7 @@ export default async function admin({ root, params, query, signal, alive }) {
     });
     return undefined;
   }
-  const embedded = ['rewards', 'deals', 'promos', 'moderation'].includes(section);
+  const embedded = ['rewards', 'deals', 'promos', 'moderation', 'announcements'].includes(section);
   const data = embedded ? null : await get(`${adminApi(section, id)}${searchParams(id ? null : { q: query.q, status: query.status, page })}`, { signal });
   if (!active()) return;
 
@@ -104,15 +105,40 @@ export default async function admin({ root, params, query, signal, alive }) {
       }
     });
   });
+  const unbindExport = on(root, 'click', '[data-export-orders]', (event, button) => {
+    if (!active()) return;
+    busy(button, async () => {
+      try {
+        const response = await fetch(`${API_BASE}/admin/orders/export.csv${searchParams({ status: query.status })}`,
+          { credentials: 'same-origin', signal, headers: { Accept: 'text/csv' } });
+        if (!response.ok) {
+          const problem = await response.json().catch(() => ({}));
+          throw Object.assign(new Error(problem.message || 'Exportul nu a putut fi generat.'), { status: response.status, code: problem.error });
+        }
+        const blob = await response.blob();
+        if (!active()) return;
+        const url = URL.createObjectURL(blob);
+        const link = Object.assign(document.createElement('a'), { href: url, download: `comenzi-rewardhub-${new Date().toISOString().slice(0, 10)}.csv` });
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toastOk('Exportul CSV a fost descărcat și consemnat în jurnal.');
+      } catch (error) {
+        if (active()) handleError(error);
+      }
+    });
+  });
   const editorContext = { section, query, signal, active, openDialog };
   const cleanupCatalog = section === 'rewards' ? await adminCatalog(qs('[data-admin-catalog]', root), editorContext)
     : section === 'moderation' ? await adminModeration(qs('[data-admin-catalog]', root), editorContext)
+    : section === 'announcements' ? await adminAnnouncements(qs('[data-admin-catalog]', root), editorContext)
     : embedded ? await adminPromotions(qs('[data-admin-catalog]', root), editorContext) : null;
   return () => {
     disposed = true;
     for (const close of [...dialogs]) close();
     cleanupCatalog?.();
-    unbindFilter(); unbindAction();
+    unbindFilter(); unbindAction(); unbindExport();
     pageNode.remove();
   };
 }
@@ -126,9 +152,13 @@ function stats(data) {
     ['Întrebări fără răspuns', c.unansweredQuestions || 0, 'message', adminPath('moderation')],
     ['Propuneri noi', c.pendingProposals || 0, 'sparkles', adminPath('moderation', { tab: 'propuneri' })],
   ];
+  const ledgerOk = data.economy?.ledgerHealthy !== false;
   return html`<div class="kpis">${join(figures, ([label, value, ico, href]) => href
     ? html`<a class="card card-pad stack-sm kpi-link" href="${href}">${icon(ico)} <strong>${num(value)}</strong><span class="muted">${label}</span></a>`
-    : html`<div class="card card-pad stack-sm">${icon(ico)} <strong>${num(value)}</strong><span class="muted">${label}</span></div>`)}</div>
+    : html`<div class="card card-pad stack-sm">${icon(ico)} <strong>${num(value)}</strong><span class="muted">${label}</span></div>`)}
+    <div class="card card-pad stack-sm" data-ledger-health="${ledgerOk ? 'ok' : 'broken'}">${icon(ledgerOk ? 'check' : 'alert')}
+      <strong>${ledgerOk ? 'Consistent' : `${num(data.economy.ledgerDiscrepancies)} conturi`}</strong>
+      <span class="${ledgerOk ? 'muted' : 'text-danger'}">Registrul AP ${ledgerOk ? 'corespunde soldurilor' : 'nu corespunde soldurilor'}</span></div></div>
     <form class="card card-pad stack" data-mutation="/admin/vouchers/redeem" data-confirm="Marchezi voucherul ca folosit?">
       <h2>Valorifică un voucher</h2>
       <label class="field">Cod voucher <input class="input" name="code" autocomplete="off" required maxlength="40"></label>
@@ -143,7 +173,8 @@ function listing(section, data, query, page) {
       <label class="field">Caută <input class="input" name="q" type="search" value="${query.q}" maxlength="120"></label>
       ${section === 'orders' ? html`<label class="field">Status <select class="select" name="status"><option value="">Toate</option>
         ${join(Object.entries(data.statuses), ([key, label]) => option(key, label, key === query.status))}</select></label>` : ''}
-      <div class="span-2"><button class="btn btn-secondary" type="submit">Filtrează</button></div>
+      <div class="span-2 row wrap"><button class="btn btn-secondary" type="submit">Filtrează</button>
+        ${section === 'orders' ? html`<button class="btn btn-ghost" type="button" data-export-orders>${icon('download')} Descarcă CSV</button>` : ''}</div>
     </form>` : ''}
     ${items.length ? html`<div class="admin-card-list">${join(items, (row) => item(section, row))}</div>` : emptyState({ title: 'Niciun rezultat' })}
     <div class="row wrap">${page > 0 ? html`<a class="btn btn-secondary" href="${adminPath(section, { ...query, page: page - 1 })}">Pagina anterioară</a>` : ''}

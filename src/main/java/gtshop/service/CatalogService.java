@@ -74,7 +74,7 @@ public class CatalogService {
     public record RewardView(String id, String name, String description, String fullDescription, int price, String image,
                              String category, boolean inStock, int stockCount, boolean lowStock, boolean isNew,
                              String fulfillment, int maxPerOrder, String minTier, Deal deal, long soldLast30Days,
-                             Double rating, long reviewCount, long wishlistCount) {}
+                             Double rating, long reviewCount, long wishlistCount, int minXp, int minActivityDays) {}
 
     static String fold(String s) {
         if (s == null) {
@@ -292,6 +292,6 @@ public class CatalogService {
                 r.getImage(), r.getCategory(), r.getStockCount() > 0, r.getStockCount(),
                 r.getStockCount() > 0 && r.getStockCount() <= LOW_STOCK, r.isNew(), r.getFulfillment(),
                 r.getMaxPerOrder(), r.getMinTier(), deal, sold, rating == null ? null : rating.average(),
-                rating == null ? 0 : rating.count(), wishlists);
+                rating == null ? 0 : rating.count(), wishlists, r.getMinXp(), r.getMinActivityDays());
     }
 }

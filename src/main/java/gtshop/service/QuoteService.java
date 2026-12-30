@@ -39,10 +39,12 @@ public class QuoteService {
     private final PricingService pricing;
     private final TimeService time;
     private final gtshop.util.Locks locks;
+    private final ActivityEligibility eligibility;
 
     public QuoteService(RewardRepository rewards, FlashDealRepository dealsRepo, FlashDealService flashDeals,
                         PromoCodeRepository promos, PromoRedemptionRepository redemptions, PurchaseRecordRepository purchases,
-                        BadgeService badges, PricingService pricing, TimeService time, gtshop.util.Locks locks) {
+                        BadgeService badges, PricingService pricing, TimeService time, gtshop.util.Locks locks,
+                        ActivityEligibility eligibility) {
         this.rewards = rewards;
         this.dealsRepo = dealsRepo;
         this.flashDeals = flashDeals;
@@ -53,6 +55,7 @@ public class QuoteService {
         this.pricing = pricing;
         this.time = time;
         this.locks = locks;
+        this.eligibility = eligibility;
     }
 
     /** Rezultatul calculului impreuna cu entitatile folosite (blocate, daca s-a cerut). */
@@ -94,8 +97,10 @@ public class QuoteService {
             }
             used = promo != null && redemptions.existsByPromoIdAndUserId(promo.getId(), user.getId());
         }
+        boolean needsDays = rewardMap.values().stream().anyMatch(r -> r.getMinActivityDays() > 0);
+        int activityDays = needsDays ? eligibility.activityDays(user.getId()) : 0;
         Context ctx = new Context(user.getTotalPointsEarned(), user.getActivityPoints(), rewardMap, deals, bought,
-                ownedBadges, promo, promoInput, used, time.now());
+                ownedBadges, promo, promoInput, used, time.now(), activityDays);
         return new Priced(pricing.price(lines, ctx), rewardMap, deals, promo);
     }
 }
