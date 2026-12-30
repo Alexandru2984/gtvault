@@ -73,6 +73,7 @@ function updateNavCurrent(path) {
   }
 }
 
+let hasRenderedRoute = false;
 configureRouter({
   guard(meta, target) {
     if (meta.auth && !isAuthed()) return `/autentificare?next=${enc(target)}`;
@@ -91,10 +92,13 @@ configureRouter({
   afterRender(r, path) {
     updateNavCurrent(path);
     const h1 = qs('#main h1');
-    if (h1 && document.activeElement !== qs('#search-top')) {
+    // Keep the initial document tab order so the skip link receives the first Tab.
+    // Client-side navigation still announces the new heading.
+    if (hasRenderedRoute && h1 && document.activeElement !== qs('#search-top')) {
       h1.setAttribute('tabindex', '-1');
       h1.focus({ preventScroll: true });
     }
+    hasRenderedRoute = true;
     tickCountdowns();
   },
   onError(err, root) {

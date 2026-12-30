@@ -99,10 +99,10 @@ function requireOwner(owner, signal) {
   if (signal?.aborted || sessionProvider() !== owner) throw new DOMException('Sesiunea sau pagina s-a schimbat.', 'AbortError');
 }
 
-async function sendRequest(path, { method, body, signal, idempotencyKey }, owner, pending) {
+async function sendRequest(path, { method, body, signal, idempotencyKey, accept = 'application/json' }, owner, pending) {
   await Promise.allSettled(pending);
   requireOwner(owner, signal);
-  const headers = { Accept: 'application/json', 'X-Session-Transport': 'cookie' };
+  const headers = { Accept: accept, 'X-Session-Transport': 'cookie' };
   if (owner) headers['X-Session-ID'] = owner;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;

@@ -14,14 +14,16 @@ public class ActivityEligibility {
     private static final String XP_IN = String.join(", ", TxType.XP_TYPES.stream().map(t -> "'" + t + "'").toList());
 
     private final JdbcTemplate jdbc;
+    private final TimeService time;
 
-    public ActivityEligibility(JdbcTemplate jdbc) {
+    public ActivityEligibility(JdbcTemplate jdbc, TimeService time) {
         this.jdbc = jdbc;
+        this.time = time;
     }
 
     public int activityDays(String userId) {
-        Integer days = jdbc.queryForObject("SELECT count(DISTINCT created_at::date) FROM point_transactions WHERE user_id = ? AND amount > 0 AND type IN ("
-                + XP_IN + ")", Integer.class, userId);
+        Integer days = jdbc.queryForObject("SELECT count(DISTINCT (created_at AT TIME ZONE ?)::date) FROM point_transactions WHERE user_id = ? AND amount > 0 AND type IN ("
+                + XP_IN + ")", Integer.class, time.zone().getId(), userId);
         return days == null ? 0 : days;
     }
 }

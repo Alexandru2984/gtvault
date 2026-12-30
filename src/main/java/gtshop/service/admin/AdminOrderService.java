@@ -225,6 +225,7 @@ public class AdminOrderService {
     // ------------------------------------------------------------------ export
 
     static final int EXPORT_LIMIT = 5000;
+    private static final Pattern CSV_FORMULA = Pattern.compile("^[\\s\\uFEFF]*[=+\\-@]|^[\\t\\r\\n]", Pattern.UNICODE_CHARACTER_CLASS);
 
     /**
      * Fulfilment-oriented CSV: no e-mail, phone or street address. Physical orders keep recipient name, city and
@@ -266,8 +267,7 @@ public class AdminOrderService {
     /** Quotes every text cell and neutralises spreadsheet formulas (CSV injection). */
     static String csvText(Object value) {
         String text = value == null ? "" : value.toString();
-        if (!text.isEmpty() && ("=+-@\t\r\n".indexOf(text.charAt(0)) >= 0
-                || text.stripLeading().length() > 0 && "=+-@".indexOf(text.stripLeading().charAt(0)) >= 0)) {
+        if (CSV_FORMULA.matcher(text).find()) {
             text = "'" + text;
         }
         return "\"" + text.replace("\"", "\"\"") + "\"";

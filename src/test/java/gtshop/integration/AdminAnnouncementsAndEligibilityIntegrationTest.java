@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import gtshop.support.AbstractIntegrationTest;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
-import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -61,6 +61,12 @@ class AdminAnnouncementsAndEligibilityIntegrationTest extends AbstractIntegratio
         JsonNode preview = readJson(mvc.perform(postJson("/api/admin/announcements/preview", admin, form)).andExpect(status().isOk()).andReturn());
         int recipients = preview.path("recipients").asInt();
         assertThat(recipients).isGreaterThanOrEqualTo(1);
+        Map<String, Object> emptyBody = new HashMap<>(form);
+        emptyBody.remove("body");
+        JsonNode emptyPreview = readJson(mvc.perform(postJson("/api/admin/announcements/preview", admin, emptyBody)).andExpect(status().isOk()).andReturn());
+        emptyBody.put("body", "null");
+        JsonNode textPreview = readJson(mvc.perform(postJson("/api/admin/announcements/preview", admin, emptyBody)).andExpect(status().isOk()).andReturn());
+        assertThat(emptyPreview.path("previewVersion").asText()).isNotEqualTo(textPreview.path("previewVersion").asText());
 
         // Audience grows after preview: the confirmation no longer matches.
         jdbc.update("update users set guild_id = 'PYTHON_WIZARDS', total_points_earned = 2600 where id = ?", user.id());
@@ -115,11 +121,12 @@ class AdminAnnouncementsAndEligibilityIntegrationTest extends AbstractIntegratio
         jdbc.update("update users set total_points_earned = 800 where id = ?", buyer.id());
         mvc.perform(postJson("/api/checkout", buyer, Map.of()).header("Idempotency-Key", "elig-" + UUID.randomUUID()))
                 .andExpect(status().isConflict());
-        for (int day = 1; day <= 2; day++) {
+        // Same UTC date but two distinct calendar days in the community time zone.
+        for (Instant activity : new Instant[]{Instant.parse("2026-11-07T21:59:00Z"), Instant.parse("2026-11-07T22:01:00Z")}) {
             jdbc.update("""
                     INSERT INTO point_transactions (id, user_id, type, amount, balance_after, created_at, description)
                     VALUES (?, ?, 'DAILY_STREAK', 0, ?, ?, 'Activitate sintetic\u0103')""",
-                    "tx-" + UUID.randomUUID(), buyer.id(), 10_000, Timestamp.from(clock.instant().minus(Duration.ofDays(day))));
+                    "tx-" + UUID.randomUUID(), buyer.id(), 10_000, Timestamp.from(activity));
         }
         // amount 0 entries do not count as earned activity
         mvc.perform(postJson("/api/checkout", buyer, Map.of()).header("Idempotency-Key", "elig-" + UUID.randomUUID()))
@@ -160,6 +167,9 @@ class AdminAnnouncementsAndEligibilityIntegrationTest extends AbstractIntegratio
         String orderId = readJson(mvc.perform(postJson("/api/checkout", buyer, Map.of("shipping", Map.of("name", "=HYPERLINK(\"http://x\")",
                 "phone", "0722123456", "address", "Str. Secret\u0103 nr. 9", "city", "Cluj-Napoca", "county", "Cluj", "postalCode", "400001")))
                 .header("Idempotency-Key", "csv-" + UUID.randomUUID())).andExpect(status().isOk()).andReturn()).at("/order/id").asText();
+        // Historical rows can contain Unicode whitespace and an embedded BOM.
+        jdbc.update("UPDATE orders SET shipping_city = ?, shipping_county = ? WHERE id = ?",
+                "\uFEFF\u00A0=1+1", "\u00A0\u2003@SUM(1)", orderId);
 
         mvc.perform(getAs("/api/admin/orders/export.csv", user)).andExpect(status().isForbidden());
         mvc.perform(getAs("/api/admin/orders/export.csv?status=HACK", admin)).andExpect(status().isBadRequest());
@@ -170,6 +180,7 @@ class AdminAnnouncementsAndEligibilityIntegrationTest extends AbstractIntegratio
         assertThat(response.getContentType()).startsWith("text/csv");
         String csv = new String(response.getContentAsByteArray(), StandardCharsets.UTF_8);
         assertThat(csv).startsWith("\uFEFF").contains(orderId).contains("\"'=HYPERLINK(\"\"http://x\"\")\"");
+        assertThat(csv).contains("\"'\uFEFF\u00A0=1+1\"", "\"'\u00A0\u2003@SUM(1)\"");
         assertThat(csv).doesNotContain(buyer.email()).doesNotContain("0722123456").doesNotContain("Secret\u0103");
         assertThat(jdbc.queryForObject("select count(*) from admin_audit_log where action = 'ORDERS_EXPORT_CSV' and admin_id = ?",
                 Integer.class, admin.id())).isEqualTo(1);

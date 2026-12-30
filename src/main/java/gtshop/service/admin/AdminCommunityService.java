@@ -277,7 +277,7 @@ public class AdminCommunityService {
 
     /** The version binds the exact content and audience size the administrator confirmed. */
     private static String previewVersion(Audience a, int recipients) {
-        String canonical = String.join("\u001f", a.title(), String.valueOf(a.body()), String.valueOf(a.link()), String.valueOf(a.guild()),
+        String canonical = String.join("\u001f", a.title(), a.body() == null ? "\u0000" : a.body(), String.valueOf(a.link()), String.valueOf(a.guild()),
                 String.valueOf(a.minTier()), String.valueOf(a.verifiedOnly()), String.valueOf(recipients));
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
@@ -319,6 +319,10 @@ public class AdminCommunityService {
                 INSERT INTO notifications (id, user_id, type, title, body, icon, link, is_read, created_at)
                 SELECT 'ntf-' || replace(gen_random_uuid()::text, '-', ''), u.id, 'ANNOUNCEMENT', ?, ?, '📣', ?, false, ?
                 """ + AUDIENCE_SQL, a.title(), a.body(), a.link(), now, a.guild(), a.guild(), a.minXp(), a.verifiedOnly());
+        if (sent != expected) {
+            throw ApiException.conflict("ANNOUNCEMENT_CHANGED",
+                    "Numărul destinatarilor s-a schimbat de la previzualizare. Previzualizează din nou.");
+        }
         String id = Ids.prefixed("ann-");
         jdbc.update("""
                 INSERT INTO admin_announcements (id, admin_id, title, body, link, target_guild, min_tier, verified_only, recipients_count, created_at)

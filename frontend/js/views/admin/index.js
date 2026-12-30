@@ -1,4 +1,4 @@
-import { get, post, enc, query as searchParams, API_BASE } from '../../api.js';
+import { get, post, enc, query as searchParams } from '../../api.js';
 import { apAmount, emptyState, orderStatusTag, ORDER_STATUS, skeletonPage } from '../../components.js';
 import { formData, html, join, mount, on, qs } from '../../dom.js';
 import { dateTime, num } from '../../format.js';
@@ -109,13 +109,7 @@ export default async function admin({ root, params, query, signal, alive }) {
     if (!active()) return;
     busy(button, async () => {
       try {
-        const response = await fetch(`${API_BASE}/admin/orders/export.csv${searchParams({ status: query.status })}`,
-          { credentials: 'same-origin', signal, headers: { Accept: 'text/csv' } });
-        if (!response.ok) {
-          const problem = await response.json().catch(() => ({}));
-          throw Object.assign(new Error(problem.message || 'Exportul nu a putut fi generat.'), { status: response.status, code: problem.error });
-        }
-        const blob = await response.blob();
+        const blob = await get(`/admin/orders/export.csv${searchParams({ status: query.status })}`, { signal, accept: 'text/csv' });
         if (!active()) return;
         const url = URL.createObjectURL(blob);
         const link = Object.assign(document.createElement('a'), { href: url, download: `comenzi-rewardhub-${new Date().toISOString().slice(0, 10)}.csv` });

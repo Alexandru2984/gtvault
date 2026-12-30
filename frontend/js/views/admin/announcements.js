@@ -40,7 +40,7 @@ export async function adminAnnouncements(root, { signal, active, openDialog }) {
     <form class="card card-pad form-grid" data-ann-form novalidate>
       <label class="field span-2">Titlu <input class="input" name="title" required minlength="3" maxlength="140" autocomplete="off"></label>
       <label class="field span-2">Mesaj <textarea class="textarea" name="body" rows="3" maxlength="500"></textarea></label>
-      <label class="field">Link intern <input class="input" name="link" maxlength="122" placeholder="#/magazin" pattern="#/[A-Za-z0-9/_\\-]{0,120}" aria-describedby="ann-link-hint"><span class="hint" id="ann-link-hint">Opțional, o pagină din site, de forma #/trasee.</span></label>
+      <label class="field">Link intern <input class="input" name="link" maxlength="122" placeholder="#/magazin" pattern="#/[A-Za-z0-9_\\/\\-]{0,120}" aria-describedby="ann-link-hint"><span class="hint" id="ann-link-hint">Opțional, o pagină din site, de forma #/trasee.</span></label>
       <label class="field">Breasla <select class="select" name="guild">${options(GUILDS)}</select></label>
       <label class="field">Nivel minim <select class="select" name="minTier">${options(TIERS)}</select></label>
       <label class="check"><input type="checkbox" name="verifiedOnly" checked> Doar membrii cu email confirmat</label>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { promotionLocalTime, promotionInstant } from '../js/promotion-math.js';
 
@@ -448,6 +448,10 @@ try {
     await page.locator(`a[href="${route}"]:visible`).first().click();
     await page.getByRole('heading', { name: heading, level: 1 }).waitFor();
     await noOverflow(page, route);
+    if (route === '/activitati') {
+      await page.locator('#sprint .sprint-step').first().waitFor();
+      await page.locator('#sprint').getByRole('progressbar', { name: /^Progres Sprintul/ }).waitFor();
+    }
     if (route === '/clasament') {
       await page.getByRole('tab', { name: 'Săptămâna asta', selected: true }).waitFor();
       await page.getByRole('tab', { name: 'Luna asta' }).click();
@@ -503,6 +507,8 @@ try {
     }
     if (route === '/trasee') {
       assert.match(await page.locator('#page-jsonld').textContent(), /"ItemList"/, 'live skill tracks page publishes ItemList');
+      await page.locator('#arena [data-duel-start]').waitFor();
+      await page.locator('.arch-lab-bar').first().waitFor();
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 844 });
         await noOverflow(page, `skill tracks at ${width}`);
@@ -528,9 +534,61 @@ try {
       }
       const modSubmit = page.waitForResponse((r) => r.url().endsWith('/skills/modules/java-jvm-core/submit') && r.request().method() === 'POST');
       await moduleDialog.locator('[data-mod-submit]').click();
-      assert.equal((await modSubmit).status(), 200);
-      await moduleDialog.locator('[data-module-footer] [data-close]').click();
+      const firstAttempt = await modSubmit;
+      assert.equal(firstAttempt.status(), 200);
+      const graded = await firstAttempt.json();
+      if (!graded.passed) {
+        await moduleDialog.locator('[data-mod-retry]').click();
+        for (const [index, result] of graded.results.entries()) {
+          await moduleDialog.locator(`[data-mod-q="${index}"][data-mod-opt="${result.correctIndex}"]`).click();
+        }
+        const retry = page.waitForResponse((r) => r.url().endsWith('/skills/modules/java-jvm-core/submit') && r.request().method() === 'POST');
+        await moduleDialog.locator('[data-mod-submit]').click();
+        assert.equal((await (await retry).json()).passed, true);
+      }
+      await moduleDialog.locator('[data-module-footer]').getByRole('button', { name: 'Închide', exact: true }).click();
       await assert.doesNotReject(() => moduleDialog.waitFor({ state: 'detached' }));
+
+      await page.locator('[data-open-lab="lab-java-checkout"]').click();
+      const labDialog = page.getByRole('dialog');
+      await labDialog.locator('[data-lab-opt="0"]').click();
+      await noOverflow(page, 'architecture lab modal');
+      const labSubmit = page.waitForResponse((r) => r.url().endsWith('/skills/labs/lab-java-checkout/submit') && r.request().method() === 'POST');
+      await labDialog.locator('[data-lab-submit]').click();
+      const labResult = await labSubmit;
+      assert.equal(labResult.status(), 200);
+      const labGrade = await labResult.json();
+      if (!labGrade.optimal) {
+        await labDialog.locator('[data-lab-retry]').click();
+        await labDialog.locator(`[data-lab-opt="${labGrade.optimalIndex}"]`).click();
+        const labRetry = page.waitForResponse((r) => r.url().endsWith('/skills/labs/lab-java-checkout/submit') && r.request().method() === 'POST');
+        await labDialog.locator('[data-lab-submit]').click();
+        assert.equal((await (await labRetry).json()).optimal, true);
+      }
+      await labDialog.locator('[data-lab-footer]').getByRole('button', { name: 'Închide', exact: true }).click();
+      await page.locator('[data-open-cert="JAVA_BACKEND"]').click();
+      const certificate = page.getByRole('dialog');
+      await certificate.locator('img.cert-preview').waitFor();
+      await noOverflow(page, 'SVG certificate modal');
+      const svgFile = page.waitForEvent('download');
+      await certificate.getByRole('button', { name: 'Descarcă SVG' }).click();
+      const svgDownload = await svgFile;
+      assert.equal(svgDownload.suggestedFilename(), 'certificat-java_backend.svg');
+      const svg = await readFile(await svgDownload.path(), 'utf8');
+      assert.ok(svg.startsWith('<svg') && svg.includes('Tester Browser') && svg.includes('GT-'));
+      await certificate.locator('[data-cert-footer]').getByRole('button', { name: 'Închide', exact: true }).click();
+
+      await page.locator('#arena [data-duel-start]').click();
+      const duelDialog = page.getByRole('dialog');
+      await duelDialog.locator('[data-duel-dialog]').waitFor();
+      await noOverflow(page, 'technical duel modal');
+      for (let index = 0; index < 5; index++) {
+        await duelDialog.locator(`[data-duel-q="${index}"][data-duel-opt="0"]`).click();
+      }
+      const duelRound = page.waitForResponse((r) => /\/duels\/[^/]+\/submit$/.test(r.url()) && r.request().method() === 'POST');
+      await duelDialog.locator('[data-duel-submit]').click();
+      assert.equal((await duelRound).status(), 200);
+      await duelDialog.locator('[data-duel-footer]').getByRole('button', { name: 'Închide', exact: true }).click();
 
       await page.locator('#bughunter [data-bug-line="1"]').click();
       await page.locator('#bughunter [data-bug-line="1"][aria-pressed="true"]').waitFor();
@@ -989,6 +1047,42 @@ try {
   await admin.waitForURL(origin + '/');
   await admin.goto(origin + '/admin');
   await admin.locator('.admin-main h1').waitFor();
+  await admin.locator('[data-ledger-health]').waitFor();
+  await admin.locator('.admin-nav').getByRole('link', { name: 'Anunțuri', exact: true }).click();
+  const announcement = admin.locator('[data-ann-form]');
+  await announcement.waitFor();
+  await announcement.locator('[name="title"]').fill('Anunț sintetic din browser');
+  await announcement.locator('[name="body"]').fill('Verificarea operatorului.');
+  await announcement.locator('[name="link"]').fill('#/trasee');
+  for (const width of [320, 390, 768, 1440]) {
+    await admin.setViewportSize({ width, height: 844 });
+    await noOverflow(admin, `announcement editor at ${width}`);
+  }
+  await admin.setViewportSize({ width: 390, height: 844 });
+  const previewResponse = admin.waitForResponse((response) => response.url().endsWith('/admin/announcements/preview'));
+  await announcement.getByRole('button', { name: 'Previzualizează destinatarii' }).click();
+  const preview = await previewResponse;
+  assert.equal(preview.status(), 200);
+  const previewData = await preview.json();
+  assert.ok(previewData.recipients > 0);
+  const announcementDialog = admin.getByRole('dialog');
+  await announcementDialog.getByRole('heading', { name: /Trimiți anunțul către/ }).waitFor();
+  await noOverflow(admin, 'announcement confirmation');
+  const sentResponse = admin.waitForResponse((response) => response.url().endsWith('/admin/announcements') && response.request().method() === 'POST');
+  await announcementDialog.getByRole('button', { name: 'Trimite anunțul' }).click();
+  const sent = await sentResponse;
+  assert.equal(sent.status(), 200);
+  assert.equal((await sent.json()).recipients, previewData.recipients);
+  await admin.locator('[data-ann-history]').getByText('Anunț sintetic din browser', { exact: true }).waitFor();
+
+  await admin.locator('.admin-nav').getByRole('link', { name: 'Comenzi', exact: true }).click();
+  const exported = admin.waitForEvent('download');
+  await admin.getByRole('button', { name: 'Descarcă CSV' }).click();
+  const csvDownload = await exported;
+  assert.match(csvDownload.suggestedFilename(), /^comenzi-rewardhub-.*\.csv$/);
+  const ordersCsv = await readFile(await csvDownload.path(), 'utf8');
+  assert.ok(ordersCsv.startsWith('\uFEFF"ID comanda"'));
+  assert.match(ordersCsv, /"Total AP"/);
   for (const section of ['orders', 'users', 'rewards', 'audit']) {
     await admin.locator(`.admin-nav a[href="/admin/${section}"]`).click();
     await admin.locator('.admin-main h1').waitFor();

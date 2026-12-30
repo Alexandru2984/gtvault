@@ -48,8 +48,20 @@ for (const [engineName, browserType] of [['firefox', firefox], ['webkit', webkit
       assert.match(h1, heading, `${engineName} ${pathname} heading`);
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
-        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
-        assert.ok(fits, `${engineName} ${pathname} horizontal overflow at ${width}px`);
+        await page.waitForFunction((expected) => innerWidth === expected, width);
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const layout = await page.evaluate(() => {
+          const overflow = document.documentElement.scrollWidth - innerWidth;
+          const elements = overflow > 1 ? [...document.querySelectorAll('body *')]
+            .filter((node) => node.getBoundingClientRect().right > innerWidth + 1 && node.getBoundingClientRect().width > 0)
+            .slice(0, 12).map((node) => ({
+              element: node.tagName,
+              classes: node.getAttribute('class'),
+              right: Math.round(node.getBoundingClientRect().right),
+            })) : [];
+          return { overflow, elements };
+        });
+        assert.ok(layout.overflow <= 1, `${engineName} ${pathname} horizontal overflow at ${width}px: ${JSON.stringify(layout)}`);
       }
       await page.setViewportSize({ width: 1440, height: 900 });
     }
@@ -58,7 +70,7 @@ for (const [engineName, browserType] of [['firefox', firefox], ['webkit', webkit
     await page.goto(origin + '/trasee');
     await waitForRenderedPage(page, '/trasee');
     await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('skip-link')), true, `${engineName} skip-link receives first Tab focus`);
+    await page.waitForFunction(() => document.activeElement?.classList.contains('skip-link'));
 
     await page.locator('[data-theme-toggle]').first().click();
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark', `${engineName} dark theme`);
@@ -71,6 +83,7 @@ for (const [engineName, browserType] of [['firefox', firefox], ['webkit', webkit
     await dlg.locator('[data-module-dialog]').waitFor();
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached' });
+    assert.equal(await trigger.evaluate((element) => element === document.activeElement), true, `${engineName} modal restores trigger focus`);
 
     assert.deepEqual(errors, [], `${engineName} console/page errors`);
     console.log(`Cross-browser & keyboard accessibility smoke passed in ${engineName}.`);

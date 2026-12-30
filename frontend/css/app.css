@@ -1304,6 +1304,8 @@ a.feed-item:hover .feed-title { color: var(--brand); }
 .arch-lab-bar { margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--border-strong); }
 .cert-preview { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); background: #101216; }
 .duel-arena { border-top: 4px solid var(--brand); }
+.duel-controls > label { min-width: 0; max-width: 100%; }
 .duel-controls .select { width: auto; max-width: 100%; min-width: 0; }
+.duel-controls > .btn { max-width: 100%; white-space: normal; }
 .duel-list { display: grid; gap: 8px; }
 .duel-row { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); min-width: 0; }
