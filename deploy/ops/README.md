@@ -1,6 +1,6 @@
 # Backup și monitorizare RewardHub
 
-Etapă pregătită și verificată local la 6 decembrie 2026. **Neactivată în producție** până când proprietarul face push și CI trece pentru acel commit. Nu există trimitere de alerte, upload extern sau schimbare a serviciului aplicației în această etapă locală.
+Local update, 30 December 2026. The operations scripts now include AP ledger monitoring and optional email alerts through the existing Resend integration. Production activation requires the owner's push, green CI for the exact revision and installation. Off-site backup delivery remains outside this automation.
 
 ## Conținut și verificare
 
@@ -19,10 +19,18 @@ Referințe: [pg_dump și snapshot](https://www.postgresql.org/docs/18/app-pgdump
 - Backup zilnic la 02:15 UTC, cu maximum zece minute de decalaj; timerul recuperează o execuție ratată după repornire.
 - Șapte arhive programate verificate, direct în `/var/backups/gtshop`, fără directoare noi de backup. Curățarea șterge numai numele `scheduled-<UTC>.tar.gpg`, după verificarea unei copii noi. Un eșec poate prelungi retenția ultimei copii bune.
 - Director `0700 root:root`; arhive și stări `0600`. Dumpul și arhivele manuale/de deploy nu sunt șterse de retenția periodică.
-- Monitorizare la două minute: backend UP, catalog public JSON valid, backup verificat mai recent de 26 de ore, dimensiune/SHA-256 și job eligibil de email mai vechi de cinci minute. Un backup eșuat sau întrerupt apare în starea locală.
-- Stări: `scheduled-status.json`, `health-status.json`, `operations-installation.json`; numai coduri fixe și agregate, fără destinatari, payloaduri, parole sau răspunsuri SQL/provider.
+- Checks run every two minutes for backend availability, public JSON catalog validity, verified backup age (26 hours), backup size and SHA-256, eligible identity email jobs older than five minutes, and AP balance discrepancies. Failed or interrupted backups appear in local status.
+- State files include `scheduled-status.json`, `health-status.json`, `operations-installation.json` and `alert-state.json`. Alert state contains fixed failure codes, timestamps and the redacted incident message needed for retries. Recipient addresses, API keys, raw SQL output and provider responses are excluded.
 
-Sonda publică face un GET anonim cu user-agent explicit. Nu încearcă autentificări și nu trimite emailuri de test. Health rulează cu accesul la `/etc/gtshop` blocat. Un exit nenul este vizibil în systemd/journal; această configurație **nu notifică automat operatorul**.
+The public probe performs an anonymous GET. Health runs with access to `/etc/gtshop` blocked and uses systemd credentials for the Resend key and optional alert recipient. A failed health check produces a nonzero exit status and a redacted JSON result in the journal.
+
+## AP ledger monitoring and alert delivery
+
+The read-only PostgreSQL check uses the same order-independent balance-end invariant as the admin dashboard (`AP_LEDGER_MISMATCH`). It allows legacy opening balances and equal transaction timestamps. Balances with no recorded transactions are reported separately in the admin API. The query has a five-second statement timeout. This check can detect inconsistent endpoints and multiple unmatched balance ends, with the limitation that balanced disconnected cycles can evade the invariant.
+
+Alerts are disabled until the operator configures a recipient. After two consecutive failed checks, the monitor sends one incident email containing failure codes to the configured address. Each code has a six-hour reminder cooldown. When all checks pass, the monitor sends a recovery message for previously reported incidents. The private state persists the exact pending message before delivery so retries reuse the same Resend idempotency key. A dedicated health lock serializes updates.
+
+The HTTPS transport uses `RewardHub Ops <noreply@micutu.com>`, an eight-second timeout and no redirects. `health-status.json` and the journal record the delivery outcome, including `ALERT_CONFIGURATION_INVALID`, `ALERT_STATE_INVALID` and `ALERT_DELIVERY_FAILED`. Failed delivery is retried on subsequent checks. A successful provider response confirms acceptance; inbox delivery is still subject to the provider.
 
 ## Verificări izolate
 
@@ -36,7 +44,7 @@ sudo python3 -B deploy/ops/check_service.py
 systemd-analyze verify deploy/ops/gtshop-*.service deploy/ops/gtshop-*.timer
 ```
 
-Repetiția systemd copiază numai codul testelor într-un director temporar din `/run`, folosește restricțiile unităților verificate și verifică schimbarea UID prin PAM. Creează unități tranzitorii și containere etichetate cu un identificator unic, pe care le elimină. Nu citește configurația privată, baza aplicației sau backupurile reale. CI execută aceeași repetiție în jobul `Operations recovery checks`, alături de Java 21/25 și Gitleaks.
+The systemd rehearsal copies the tests and synthetic credential fixtures to a temporary directory in `/run`, applies the service restrictions and verifies UID switching through PAM and credential loading. Transient services and uniquely labelled containers are cleaned up. It uses synthetic databases, backup files and mocked email delivery. CI runs the same rehearsal in `Operations recovery checks`.
 
 ## Instalare după CI verde
 
@@ -49,6 +57,8 @@ sudo python3 -B deploy/ops/install.py ID_RULARE_CI
 Instalatorul verifică prin `gh api` repository-ul, workflow-ul, ramura, SHA-ul exact, starea finală și succesul tuturor celor patru joburi necesare. Respinge CI de PR, SHA vechi, joburi sărite, anulate sau eșuate și surse locale modificate. Înainte de acest control face numai citiri. Copiază fișierele direct din obiectele Git ale commitului validat.
 
 După control, instalează scriptul și cele patru unități, păstrează cheia existentă sau creează `/etc/gtshop/backup-passphrase` cu `0400 root:root`, rulează prima restaurare verificată și health, apoi activează timerele. Cheia nu este afișată. Nu repornește `gtshop`, nu schimbă JAR-ul, schema sau cheile JWT/MFA. Dacă prima verificare eșuează, instalarea se oprește înainte de activarea noilor timere; consultă jurnalul local.
+
+The installer validates the existing root-only Resend key and creates an empty `/etc/gtshop/ops-alert-to` (0600, root-owned) if needed. To enable alerts after installation, edit the file using `sudoedit /etc/gtshop/ops-alert-to` and enter a single operator email address. An empty file disables delivery. The next health invocation loads the current files automatically. Keep the recipient in the private configuration and verify delivery through the operator's approved incident procedure.
 
 Păstrează **separat de VPS**, într-un seif administrat de operator, cheia de decriptare și o copie criptată verificată. Scriptul nu exportă cheia și nu configurează destinații externe. Pierderea VPS-ului împreună cu cheia face arhivele locale inutilizabile. Nu roti cheia fără o procedură care păstrează accesul la arhivele deja create.
 
@@ -71,4 +81,6 @@ sudo journalctl -u gtshop-backup.service -u gtshop-health.service --since today 
 
 Un eșec de backup nu justifică restaurarea automată a bazei live. Pentru `LAST_BACKUP_FAILED`, `BACKUP_INTERRUPTED` sau backup vechi, verifică spațiul, Docker, cheia și jurnalul; repară cauza și repetă serviciul. Pentru `IDENTITY_MAIL_QUEUE_STALE`, urmează runbookul Resend din [operarea aplicației](../README.md), fără a afișa conținutul cozii.
 
-Rămân neconfirmate copia externă, păstrarea cheii în afara VPS-ului și alertele către operator. Codul unui backup general al VPS-ului a fost găsit, dar programul și o execuție recentă reușită nu au fost demonstrate. Nu îl considera control activ pentru RewardHub fără aceste dovezi. Un monitor pe același VPS nu detectează propria dispariție. RPO/RTO și MTTD nu sunt măsurate; intervalele timerelor sunt configurații, nu garanții de recuperare.
+For `AP_LEDGER_MISMATCH`, inspect the admin ledger integrity report and the affected transactions under controlled access. Investigate the source of the discrepancy before making any balance adjustment. For delivery errors, check the private recipient configuration, Resend availability and redacted health status.
+
+Off-site copies, off-site decryption-key custody, production alert delivery, RPO/RTO and MTTD remain unverified. Host-wide outages require an external monitor. Timer intervals are configured schedules.

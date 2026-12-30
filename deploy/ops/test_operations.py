@@ -16,6 +16,8 @@ from unittest import mock
 import operations as ops
 import install as installer
 
+ORIGINAL_SEND = ops.Operations.send
+
 
 class Fixture(unittest.TestCase):
     def setUp(self):
@@ -170,6 +172,101 @@ class FilesystemTests(Fixture):
         self.assertEqual(private.read_text(), "keep this")
 
 
+class AlertTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.secret = "re_" + secrets.token_hex(20)
+        self.settings.alert_key = self.base / "ops-resend-key"
+        self.settings.alert_key.write_text(self.secret + "\n")
+        self.settings.alert_to = self.base / "ops-alert-to"
+        self.settings.alert_to.write_text("operator@example.test\n")
+        self.sent = []
+        patcher = mock.patch.object(ops.Operations, "send", lambda _, to, key, subject, text: self.sent.append((to, key, subject, text)))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def failing(self, failures, codes=("VERIFIED_BACKUP_MISSING",)):
+        return {"checkedAt": ops.iso(), "ok": False, "codes": list(codes), "consecutiveFailures": failures}
+
+    def test_incident_waits_for_two_failures_is_deduplicated_and_recovers_once(self):
+        self.assertEqual(self.operations.alert(self.failing(1)), "waiting")
+        self.assertEqual(self.operations.alert(self.failing(2)), "sent")
+        self.assertEqual(self.operations.alert(self.failing(3)), "deduplicated")
+        self.assertEqual(self.operations.alert(self.failing(4, ("VERIFIED_BACKUP_MISSING", "AP_LEDGER_MISMATCH"))), "sent")
+        self.assertIn("AP_LEDGER_MISMATCH", self.sent[-1][2])
+        self.assertNotIn("VERIFIED_BACKUP_MISSING", self.sent[-1][2])
+        ok = {"checkedAt": ops.iso(), "ok": True, "codes": [], "consecutiveFailures": 0}
+        self.assertEqual(self.operations.alert(ok), "sent")
+        self.assertIn("Recovered", self.sent[-1][2])
+        self.assertEqual(self.operations.alert(ok), "idle")
+        self.assertEqual(len(self.sent), 3)
+        state = (self.backup / "alert-state.json").read_text()
+        self.assertNotIn(self.secret, state)
+        self.assertNotIn("operator@example.test", state)
+        self.assertTrue(all(self.secret not in text and "operator@" not in text for *_, text in self.sent))
+
+    def test_cooldown_expiry_sends_a_reminder(self):
+        self.operations.alert(self.failing(2))
+        state = ops.read_json(self.backup / "alert-state.json")
+        state["notified"]["VERIFIED_BACKUP_MISSING"] = (ops.now() - dt.timedelta(hours=7)).isoformat()
+        ops.atomic_json(self.backup / "alert-state.json", state)
+        self.assertEqual(self.operations.alert(self.failing(200)), "sent")
+        self.assertEqual(len(self.sent), 2)
+
+    def test_empty_recipient_disables_and_invalid_configuration_is_reported(self):
+        self.settings.alert_to.write_text("")
+        self.assertEqual(self.operations.alert(self.failing(5)), "disabled")
+        self.settings.alert_to.write_text("ops@example.test\nBcc: victim@example.test")
+        self.assertEqual(self.operations.alert(self.failing(5)), "ALERT_CONFIGURATION_INVALID")
+        self.settings.alert_to = None
+        self.assertEqual(self.operations.alert(self.failing(5)), "disabled")
+        self.assertFalse(self.sent)
+
+    def test_delivery_failure_is_retried_on_the_next_run(self):
+        with mock.patch.object(ops.Operations, "send", side_effect=ops.OpsError("ALERT_DELIVERY_FAILED")) as failed:
+            self.assertEqual(self.operations.alert(self.failing(2)), "ALERT_DELIVERY_FAILED")
+        previous_payload = failed.call_args.args
+        state = ops.read_json(self.backup / "alert-state.json")
+        self.assertEqual(state["notified"], {})
+        self.assertEqual(state["pending"]["subject"], previous_payload[2])
+        # A fresh process and a newer health measurement must still send the same payload.
+        self.assertEqual(ops.Operations(self.settings).alert(self.failing(3)), "sent")
+        self.assertEqual(self.sent, [previous_payload])
+        self.assertNotIn("pending", ops.read_json(self.backup / "alert-state.json"))
+
+    def test_recovery_delivery_is_retried_with_the_same_payload(self):
+        self.operations.alert(self.failing(2))
+        recovered = {"checkedAt": ops.iso(), "ok": True, "codes": [], "consecutiveFailures": 0}
+        with mock.patch.object(ops.Operations, "send", side_effect=ops.OpsError("ALERT_DELIVERY_FAILED")) as failed:
+            self.assertEqual(self.operations.alert(recovered), "ALERT_DELIVERY_FAILED")
+        self.assertEqual(self.operations.alert(dict(recovered, checkedAt=ops.iso())), "sent")
+        self.assertEqual(self.sent[-1], failed.call_args.args)
+        self.assertEqual(self.operations.alert(recovered), "idle")
+
+    def test_transport_is_https_only_and_never_follows_redirects(self):
+        handlers = ops.alert_opener().handlers
+        self.assertFalse(any(isinstance(h, ops.urllib.request.HTTPRedirectHandler) for h in handlers))
+        self.assertFalse(any(type(h) is ops.urllib.request.HTTPHandler for h in handlers))
+        self.settings.alert_url = "http://api.resend.test/emails"
+        operations = ops.Operations(self.settings)
+        with self.assertRaisesRegex(ops.OpsError, "ALERT_URL_NOT_HTTPS"):
+            ORIGINAL_SEND(operations, "operator@example.test", self.secret, "s", "t")
+
+
+@unittest.skipUnless(os.environ.get("REWARDHUB_OPS_TEST_CREDENTIALS") == "1", "Requires synthetic systemd credentials")
+class HealthCredentialsTest(Fixture):
+    def test_health_can_load_only_the_synthetic_credentials(self):
+        production = ops.production_settings()
+        self.settings.alert_key = production.alert_key
+        self.settings.alert_to = production.alert_to
+        self.assertEqual(self.operations.alert_config(), ("operator@example.test", "synthetic-ops-key-for-test"))
+        with mock.patch.object(ops.Operations, "send") as send:
+            result = self.operations.health(probes=False)
+            self.assertEqual(result["alert"], "waiting")
+            self.assertEqual(ops.read_json(self.backup / "health-status.json"), result)
+            send.assert_not_called()
+
+
 @unittest.skipUnless(os.environ.get("REWARDHUB_OPS_INTEGRATION") == "1", "Set REWARDHUB_OPS_INTEGRATION=1 for isolated PostgreSQL checks")
 class DatabaseTests(Fixture):
     @classmethod
@@ -192,7 +289,8 @@ class DatabaseTests(Fixture):
             ops.run(cls.psql + ["-v", "ON_ERROR_STOP=1", "-c", """
                 CREATE TABLE flyway_schema_history(version text,success boolean);
                 INSERT INTO flyway_schema_history VALUES ('16',true);
-                CREATE TABLE users(id text PRIMARY KEY, balance integer, note text);
+                CREATE TABLE users(id text PRIMARY KEY, balance integer, note text, activity_points integer NOT NULL DEFAULT 0);
+                CREATE TABLE point_transactions(user_id text, amount integer, balance_after integer);
                 CREATE TABLE auth_email_jobs(created_at timestamptz,expires_at timestamptz);
                 """])
         except BaseException:
@@ -206,7 +304,7 @@ class DatabaseTests(Fixture):
 
     def setUp(self):
         super().setUp()
-        ops.run(self.psql + ["-c", "TRUNCATE users; INSERT INTO users VALUES ('synthetic',100,'synthetic private data');"])
+        ops.run(self.psql + ["-c", "TRUNCATE users, point_transactions; INSERT INTO users VALUES ('synthetic',100,'synthetic private data',0);"])
         self.settings.psql = self.psql
         self.settings.dump = self.dump
 
@@ -218,7 +316,7 @@ class DatabaseTests(Fixture):
             nonlocal wrote, inspected
             if args[:len(self.dump)] == self.dump and not wrote:
                 wrote = True
-                original(self.psql + ["-c", "UPDATE users SET balance=999 WHERE id='synthetic'; INSERT INTO users VALUES ('later',777,'not in snapshot');"])
+                original(self.psql + ["-c", "UPDATE users SET balance=999 WHERE id='synthetic'; INSERT INTO users VALUES ('later',777,'not in snapshot',0);"])
             result = original(args, **kwargs)
             if args[:2] == ["docker", "run"] and "project=rewardhub-restore-check" in args:
                 details = json.loads(original(["docker", "inspect", result.decode().strip()]))[0]
@@ -242,7 +340,7 @@ class DatabaseTests(Fixture):
         self.assertTrue(wrote)
         self.assertTrue(inspected)
         self.assertTrue(result["restoredWithoutNetwork"])
-        self.assertEqual(result["tables"], 3)
+        self.assertEqual(result["tables"], 4)
         self.assertEqual(result["schemaVersion"], 16)
         artifact = self.backup / result["filename"]
         self.assertEqual(result["sha256"], ops.sha(artifact))
@@ -287,7 +385,19 @@ class DatabaseTests(Fixture):
             fetch.return_value.__enter__.return_value.read.side_effect = [b'{"status":"UP"}', b'{"rewards":[]}']
             report = self.operations.health()
         self.assertIn("IDENTITY_MAIL_QUEUE_STALE", report["codes"])
+        self.assertNotIn("AP_LEDGER_MISMATCH", report["codes"])
         self.assertEqual(fetch.call_count, 2)
+
+    def test_health_detects_an_ap_balance_outside_the_ledger_chain(self):
+        # Legacy opening balance (500) is allowed; only the chain end must equal the account balance.
+        ops.run(self.psql + ["-c", "UPDATE users SET activity_points=650 WHERE id='synthetic'; "
+                             "INSERT INTO point_transactions VALUES ('synthetic',100,600),('synthetic',50,650)"])
+        with mock.patch.object(ops.urllib.request, "urlopen") as fetch:
+            fetch.return_value.__enter__.return_value.status = 200
+            fetch.return_value.__enter__.return_value.read.side_effect = [b'{"status":"UP"}', b'{"rewards":[]}'] * 2
+            self.assertNotIn("AP_LEDGER_MISMATCH", self.operations.health()["codes"])
+            ops.run(self.psql + ["-c", "UPDATE users SET activity_points=9999 WHERE id='synthetic'"])
+            self.assertIn("AP_LEDGER_MISMATCH", self.operations.health()["codes"])
 
     def test_cleanup_refuses_to_delete_an_unrelated_container(self):
         cid = self.backup / ".restore.cid"

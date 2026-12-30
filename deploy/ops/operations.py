@@ -25,6 +25,27 @@ IMAGE = "postgres@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da0
 PREFIX = "scheduled-"
 PATTERN = re.compile(r"scheduled-\d{8}T\d{12}Z\.tar\.gpg\Z")
 MAX_ARCHIVE_BYTES = 2 * 1024**3
+ALERT_FROM = "RewardHub Ops <noreply@micutu.com>"
+ALERT_COOLDOWN_SECONDS = 6 * 3600
+# Two consecutive failures (about four minutes) before paging, so a single slow probe does not alert.
+ALERT_AFTER_FAILURES = 2
+RECIPIENT = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,180}\.[A-Za-z]{2,24}\Z")
+# Same order-independent invariant as AdminDashboardService.LEDGER_DISCREPANCIES_SQL.
+LEDGER_SQL = """
+    WITH ends AS (
+        SELECT user_id, balance_after AS v FROM point_transactions
+        EXCEPT ALL
+        SELECT user_id, balance_after - amount FROM point_transactions
+    ), chain AS (
+        SELECT user_id, count(*) AS ends, min(v) AS last_balance FROM ends GROUP BY user_id
+    )
+    SELECT count(*) FROM users u LEFT JOIN chain c ON c.user_id = u.id
+    WHERE EXISTS (SELECT 1 FROM point_transactions t WHERE t.user_id = u.id)
+      AND (coalesce(c.ends, 0) > 1
+           OR (c.ends = 1 AND u.activity_points <> c.last_balance)
+           OR (c.ends IS NULL AND NOT EXISTS (SELECT 1 FROM point_transactions t
+                                              WHERE t.user_id = u.id AND t.balance_after = u.activity_points)))
+"""
 
 
 class OpsError(Exception):
@@ -110,6 +131,14 @@ def cleanup_restore(directory: Path):
     cid.unlink()
 
 
+def alert_opener() -> urllib.request.OpenerDirector:
+    """HTTPS only, errors raise, and redirects are not followed (no HTTPRedirectHandler)."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (urllib.request.HTTPSHandler(), urllib.request.HTTPDefaultErrorHandler(), urllib.request.HTTPErrorProcessor()):
+        opener.add_handler(handler)
+    return opener
+
+
 class Psql:
     """O sesiune persistenta pastreaza snapshotul exportat deschis pe durata dumpului."""
     def __init__(self, command: list[str]):
@@ -190,6 +219,9 @@ class Settings:
     retention: int = 7
     backend_url: str = "http://127.0.0.1:8087/RewardHub/actuator/health"
     public_url: str = "https://shop.micutu.com/RewardHub/api/rewards"
+    alert_key: Path | None = None
+    alert_to: Path | None = None
+    alert_url: str = "https://api.resend.com/emails"
 
     def validate(self, *, require_key=True):
         for path in (self.backup, self.work) + ((self.key,) if require_key else ()):
@@ -220,8 +252,8 @@ class Operations:
         settings.validate(require_key=False)
 
     @contextlib.contextmanager
-    def lock(self):
-        path = self.settings.backup / ".operations.lock"
+    def lock(self, filename=".operations.lock"):
+        path = self.settings.backup / filename
         if path.is_symlink():
             raise OpsError("UNSAFE_LOCK_FILE")
         with path.open("a") as lock:
@@ -483,13 +515,115 @@ class Operations:
                     count, age = map(int, value.split("|"))
                     if count and age > 300:
                         codes.append("IDENTITY_MAIL_QUEUE_STALE")
+                    try:
+                        if int(database.query(LEDGER_SQL)) > 0:
+                            codes.append("AP_LEDGER_MISMATCH")
+                    except ValueError:
+                        codes.append("AP_LEDGER_CHECK_FAILED")
             except (OpsError, ValueError):
                 codes.append("DATABASE_UNAVAILABLE")
         previous = read_json(self.settings.backup / "health-status.json")
         failures = previous.get("consecutiveFailures", 0) + 1 if codes else 0
         result = {"checkedAt": iso(), "ok": not codes, "codes": codes, "consecutiveFailures": failures}
         atomic_json(self.settings.backup / "health-status.json", result)
+        result["alert"] = self.alert(result)
+        atomic_json(self.settings.backup / "health-status.json", result)
         return result
+
+    # ------------------------------------------------------------------ alerts
+
+    def alert_config(self):
+        """Recipient and key come from systemd credentials; an empty recipient file disables alerts."""
+        paths = (self.settings.alert_key, self.settings.alert_to)
+        if any(path is None or path.is_symlink() or not path.is_file() for path in paths):
+            return None
+        recipient = self.settings.alert_to.read_text(errors="strict").strip()
+        key = self.settings.alert_key.read_text(errors="strict").strip()
+        if not recipient:
+            return None
+        if not RECIPIENT.fullmatch(recipient) or not re.fullmatch(r"[A-Za-z0-9_\-]{16,200}", key):
+            raise OpsError("ALERT_CONFIGURATION_INVALID")
+        return recipient, key
+
+    def send(self, recipient: str, key: str, subject: str, text: str):
+        if not self.settings.alert_url.startswith("https://"):
+            raise OpsError("ALERT_URL_NOT_HTTPS")
+        body = json.dumps({"from": ALERT_FROM, "to": [recipient], "subject": subject, "text": text}).encode()
+        request = urllib.request.Request(self.settings.alert_url, data=body, method="POST", headers={
+            "Authorization": "Bearer " + key, "Content-Type": "application/json",
+            "User-Agent": "RewardHubOps/1.0", "Idempotency-Key": "rewardhub-ops-" + hashlib.sha256(
+                (subject + text).encode()).hexdigest()[:48]})
+        # No redirect handler: the bearer token must never be replayed to another origin.
+        try:
+            with alert_opener().open(request, timeout=8) as response:
+                if not 200 <= response.status < 300:
+                    raise OpsError("ALERT_DELIVERY_FAILED")
+        except (OSError, ValueError):
+            raise OpsError("ALERT_DELIVERY_FAILED") from None
+
+    def alert(self, result: dict) -> str:
+        """Deduplicated incident/recovery mail: one per code per cooldown, one recovery after an incident."""
+        state_path = self.settings.backup / "alert-state.json"
+        state = read_json(state_path)
+        notified = state.get("notified", {})
+        if not isinstance(notified, dict):
+            return "ALERT_STATE_INVALID"
+        notified = {code: when for code, when in notified.items() if isinstance(when, str)}
+        try:
+            config = self.alert_config()
+        except (OSError, UnicodeError, OpsError):
+            return "ALERT_CONFIGURATION_INVALID"
+        if config is None:
+            return "disabled"
+        current = now()
+        # Persist the exact payload before contacting Resend so an ambiguous timeout
+        # can be retried with the same idempotency key.
+        pending = state.get("pending")
+        if pending is not None:
+            if (not isinstance(pending, dict) or not isinstance(pending.get("subject"), str)
+                    or not isinstance(pending.get("text"), str) or not isinstance(pending.get("codes"), list)
+                    or not all(isinstance(code, str) for code in pending["codes"])):
+                return "ALERT_STATE_INVALID"
+        elif result["ok"]:
+            if not notified:
+                return "idle"
+            text = ("RewardHub health checks pass again.\n\nRecovered codes: " + ", ".join(sorted(notified))
+                    + "\nChecked at: " + result["checkedAt"] + "\n")
+            subject = "[RewardHub] Recovered"
+            pending = {"subject": subject, "text": text, "codes": []}
+        else:
+            if result["consecutiveFailures"] < ALERT_AFTER_FAILURES:
+                return "waiting"
+            due = []
+            for code in result["codes"]:
+                try:
+                    last = dt.datetime.fromisoformat(notified[code])
+                    if (current - last).total_seconds() < ALERT_COOLDOWN_SECONDS:
+                        continue
+                except (KeyError, ValueError, TypeError):
+                    pass
+                due.append(code)
+            if not due:
+                return "deduplicated"
+            text = ("RewardHub health checks are failing.\n\nCodes: " + ", ".join(result["codes"])
+                    + "\nConsecutive failed checks: " + str(result["consecutiveFailures"])
+                    + "\nChecked at: " + result["checkedAt"]
+                    + "\n\nRunbook: deploy/ops/README.md. Inspect with: sudo journalctl -u gtshop-health.service --since -1h\n")
+            subject = "[RewardHub] Incident: " + ", ".join(due)
+            pending = {"subject": subject, "text": text, "codes": due}
+        atomic_json(state_path, {"notified": notified, "pending": pending})
+        recipient, key = config
+        try:
+            self.send(recipient, key, pending["subject"], pending["text"])
+        except OpsError as error:
+            return str(error)
+        sent_at = iso()
+        if pending["codes"]:
+            notified.update({code: sent_at for code in pending["codes"]})
+        else:
+            notified.clear()
+        atomic_json(state_path, {"notified": notified, "lastSentAt": sent_at, "lastSubject": pending["subject"]})
+        return "sent"
 
 
 def production_settings() -> Settings:
@@ -504,9 +638,13 @@ def production_settings() -> Settings:
     files = {"config/" + path.lstrip("/"): Path(path) for path in paths}
     files["metadata/operations-installation.json"] = Path("/var/backups/gtshop/operations-installation.json")
     key = Path(os.environ.get("CREDENTIALS_DIRECTORY", "/etc/gtshop")) / "backup-passphrase"
+    credentials = os.environ.get("CREDENTIALS_DIRECTORY")
+    alert_key = Path(credentials) / "ops-resend-key" if credentials else None
+    alert_to = Path(credentials) / "ops-alert-to" if credentials else None
     return Settings(Path("/var/backups/gtshop"), release, key, Path("/run/gtshop-operations"), files,
                     ["runuser", "-u", "postgres", "--", "psql", "-d", "gtshop"],
-                    ["runuser", "-u", "postgres", "--", "pg_dump", "-d", "gtshop"])
+                    ["runuser", "-u", "postgres", "--", "pg_dump", "-d", "gtshop"],
+                    alert_key=alert_key, alert_to=alert_to)
 
 
 def main():
@@ -521,7 +659,11 @@ def main():
         if args.action == "backup" and not os.environ.get("INVOCATION_ID"):
             raise OpsError("START_BACKUP_WITH_SYSTEMCTL")
         operations = Operations(production_settings())
-        result = operations.backup() if args.action == "backup" else operations.health()
+        if args.action == "backup":
+            result = operations.backup()
+        else:
+            with operations.lock(".health.lock"):
+                result = operations.health()
         print(json.dumps(result))
         return 0 if args.action == "backup" or result["ok"] else 1
     except Exception as error:

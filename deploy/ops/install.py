@@ -87,6 +87,17 @@ def main():
                     os.fsync(stream.fileno())
             if key.is_symlink() or not key.is_file() or key.stat().st_uid or key.stat().st_mode & 0o077 or len(key.read_bytes().strip()) < 32:
                 raise ops.OpsError("PRIVATE_BACKUP_KEY_REQUIRED")
+            # Health loads the recipient as a systemd credential. An empty file keeps alerts disabled until
+            # the operator writes one address into it; the address is never copied into backups or logs.
+            recipient = Path("/etc/gtshop/ops-alert-to")
+            if not recipient.exists():
+                descriptor = os.open(recipient, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                os.close(descriptor)
+            if recipient.is_symlink() or not recipient.is_file() or recipient.stat().st_uid or recipient.stat().st_mode & 0o077:
+                raise ops.OpsError("PRIVATE_ALERT_RECIPIENT_FILE_REQUIRED")
+            resend = Path("/etc/gtshop/resend-api-key")
+            if resend.is_symlink() or not resend.is_file() or resend.stat().st_uid or resend.stat().st_mode & 0o077:
+                raise ops.OpsError("PRIVATE_RESEND_KEY_REQUIRED")
             destination = Path("/usr/local/libexec/gtshop")
             destination.mkdir(mode=0o755, exist_ok=True)
             if destination.is_symlink() or destination.stat().st_uid or destination.stat().st_mode & 0o022:

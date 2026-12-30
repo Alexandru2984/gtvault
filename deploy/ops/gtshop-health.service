@@ -1,5 +1,5 @@
 [Unit]
-Description=RewardHub API backup and mail queue health
+Description=RewardHub API backup, AP ledger and mail queue health with deduplicated alerts
 After=network-online.target gtshop.service
 Wants=network-online.target
 RequiresMountsFor=/var/backups/gtshop
@@ -10,6 +10,9 @@ User=root
 Group=root
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=PYTHONDONTWRITEBYTECODE=1
+# Credentials are copied by systemd before /etc/gtshop becomes inaccessible; an empty recipient disables alerts.
+LoadCredential=ops-resend-key:/etc/gtshop/resend-api-key
+LoadCredential=ops-alert-to:/etc/gtshop/ops-alert-to
 ExecStart=/usr/bin/python3 -B /usr/local/libexec/gtshop/operations.py health
 TimeoutStartSec=45s
 UMask=0077
